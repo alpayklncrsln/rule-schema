@@ -171,3 +171,113 @@ $rules = RuleSchema::create(
 
 $request->validate($rules);
 ```
+
+---
+
+## 🔄 Automatic Refactoring & Migration Guidance (How to update code)
+
+When you (the AI assistant) are tasked with updating, refactoring, or cleaning up validation in a Laravel project using
+this package, follow these step-by-step rules:
+
+### Step 1: Replace raw validation strings with Fluent `R` builders
+
+Identify any legacy, pipe-separated, or array-based validation rules. Refactor them using the `R` facade.
+
+* **Before**:
+  ```php
+  $request->validate([
+      'name' => 'required|string|max:100',
+      'email' => 'required|email|unique:users,email',
+      'birthday' => 'nullable|date|before:today',
+  ]);
+  ```
+* **After**:
+  ```php
+  use Alpayklncrsln\RuleSchema\R;
+  use Alpayklncrsln\RuleSchema\RuleSchema;
+
+  $validated = RuleSchema::create(
+      R::string('name')->required()->max(100),
+      R::string('email')->required()->email()->unique('users'),
+      R::date('birthday')->nullable()->before('today')
+  )->validate($request->all());
+  ```
+
+### Step 2: Move manual parameter sanitization inline
+
+Identify if there is any manual sanitization or casting happening *after* validation (e.g. `trim()`, `strtolower()`,
+`(int)`, Carbon parsing). Replace it with inline sanitizers.
+
+* **Before**:
+  ```php
+  $data = $request->validate([
+      'username' => 'required|string',
+      'age' => 'nullable|integer',
+      'published_at' => 'nullable|date',
+  ]);
+
+  $username = trim(strtolower($data['username']));
+  $age = isset($data['age']) ? (int) $data['age'] : 18;
+  $publishedAt = $data['published_at'] ? Carbon::parse($data['published_at']) : null;
+  ```
+* **After**:
+  ```php
+  $validated = RuleSchema::create(
+      R::string('username')->required()->trim()->lower(),
+      R::numeric('age')->nullable()->default(18)->castToInt(),
+      R::date('published_at')->nullable()->castToCarbon()
+  )->validate($request->all());
+
+  // $validated['username'] is already trimmed and lowercase.
+  // $validated['age'] is an integer or defaults to 18.
+  // $validated['published_at'] is a Carbon instance or null.
+  ```
+
+### Step 3: Migrate Form Requests to `RuleSchemaRequest`
+
+For any Form Request class:
+
+1. Extend `Alpayklncrsln\RuleSchema\RuleSchemaRequest` instead of `Illuminate\Foundation\Http\FormRequest`.
+2. Define a `ruleSchema()` method instead of `rules()` and `messages()`.
+3. Sanitization will automatically run and merge into the request parameters on successful validation.
+
+* **Before**:
+  ```php
+  use Illuminate\Foundation\Http\FormRequest;
+
+  class StoreUserRequest extends FormRequest
+  {
+      public function rules(): array
+      {
+          return [
+              'email' => 'required|email|unique:users',
+          ];
+      }
+  }
+  ```
+* **After**:
+  ```php
+  use Alpayklncrsln\RuleSchema\RuleSchemaRequest;
+  use Alpayklncrsln\RuleSchema\RuleSchema;
+  use Alpayklncrsln\RuleSchema\R;
+
+  class StoreUserRequest extends RuleSchemaRequest
+  {
+      public function ruleSchema(): RuleSchema
+      {
+          return RuleSchema::create(
+              R::string('email')->required()->email()->unique('users')->trim()->lower()
+          );
+      }
+  }
+  ```
+
+### Step 4: Leverage prepackaged shortcuts
+
+If you see validation rules matching standard auth forms, do not write them manually. Use the pre-built shortcuts:
+
+* Instead of email, password, and remember rules in login:
+  `RuleSchema::login()`
+* Instead of email, name, password, and confirmation in registration:
+  `RuleSchema::register()`
+

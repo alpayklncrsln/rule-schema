@@ -265,7 +265,7 @@ class StringRuleBuilder extends BaseRuleBuilder
     }
 
     public function passwordSecurity(
-        int  $min = 8,
+        int $min = 8,
         bool $mixedCase = false,
         bool $letters = false,
         bool $numbers = false,

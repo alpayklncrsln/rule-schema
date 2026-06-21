@@ -120,3 +120,22 @@ test('caching schemas containing closures and sanitizers', function () {
 
     expect($validated['email'])->toBe('test@example.com');
 });
+
+test('FormRequest rule schema request sanitization', function () {
+    $request = new class extends Alpayklncrsln\RuleSchema\RuleSchemaRequest {
+        public function ruleSchema(): RuleSchema
+        {
+            return RuleSchema::create(
+                R::string('name')->required()->trim()->upper()
+            );
+        }
+    };
+
+    $container = app();
+    $request->setContainer($container);
+    $request->initialize(['name' => '   john doe   ']);
+
+    $request->validateResolved();
+
+    expect($request->input('name'))->toBe('JOHN DOE');
+});
