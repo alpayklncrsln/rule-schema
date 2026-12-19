@@ -2,6 +2,7 @@
 
 use Alpayklncrsln\RuleSchema\Enums\FileMime;
 use Alpayklncrsln\RuleSchema\R;
+use Illuminate\Http\UploadedFile;
 
 test('string builder email joins flags with commas', function () {
     expect(R::string('f')->email(true, true)->getRule()['f'])->toContain('email:rfc,dns')
@@ -32,4 +33,20 @@ test('file builder mimeAndMimetypes keeps every mime and registers messages', fu
 
 test('camelCase message keys are stored in snake_case on builders', function () {
     expect(R::string('f')->notRegex('/a/', 'MSG')->getMessage())->toBe(['f.not_regex' => 'MSG']);
+});
+
+test('dimension helpers use laravel syntax and really check image size', function () {
+    $exact = R::file('photo')->dimensionsImageWidthHeight(80, 60);
+    $minimum = R::file('photo')->dimensionsImageMinWidthMinHeight(50, 50);
+
+    expect($exact->getRule()['photo'])->toContain('dimensions:width=80,height=60')
+        ->and($minimum->getRule()['photo'])->toContain('dimensions:min_width=50,min_height=50');
+
+    $ok = UploadedFile::fake()->image('a.png', 80, 60);
+    $small = UploadedFile::fake()->image('b.png', 40, 40);
+
+    expect($exact->passes($ok))->toBeTrue()
+        ->and($exact->fails($small))->toBeTrue()
+        ->and($minimum->passes($ok))->toBeTrue()
+        ->and($minimum->fails($small))->toBeTrue();
 });

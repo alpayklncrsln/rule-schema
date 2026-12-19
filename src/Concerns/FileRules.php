@@ -69,7 +69,7 @@ trait FileRules
     public function dimensionsImageWidthHeight(int $width, int $height, ?string $message = null): static
     {
         $this->image();
-        $this->dimensions('width:'.$width.',height:'.$height);
+        $this->dimensions('width='.$width.',height='.$height);
         $this->setMessage('dimensions', $message);
 
         return $this;
@@ -78,7 +78,7 @@ trait FileRules
     public function dimensionsImageMinWidthMinHeight(int $minWidth, int $minHeight, ?string $message = null): static
     {
         $this->image();
-        $this->dimensions('min_width:'.$minWidth.',min_height:'.$minHeight);
+        $this->dimensions('min_width='.$minWidth.',min_height='.$minHeight);
         $this->setMessage('dimensions', $message);
 
         return $this;
