@@ -9,6 +9,20 @@ All notable changes to `rule-schema` will be documented in this file.
 - Rule methods shared by `Rule` and the typed builders now live once in traits under `src/Concerns` (`StringRules`, `NumericRules`, `DateRules`, `FileRules`, `ArrayRules`, `SizeRules`); `Rule` shrank from ~940 to ~90 lines. Rule output, messages and method signatures are unchanged (verified method by method against v2.0.0).
 - Fluent methods return `static` instead of `self`, so chained calls keep the concrete builder type for IDE autocompletion and static analysis.
 
+### Fixed
+
+- `RuleSchemaRequest::validated()` and `safe()` now return the sanitized values (they returned the raw input; only `input()` was sanitized).
+- `make:rule-schema --m` reads columns through Laravel's cross-database `Schema::getColumns()` instead of driver-specific SQL. The old code looked for a non-existent `mssql` driver (SQL Server is `sqlsrv`), ignored nullability on PostgreSQL, and on SQLite added no `numeric` rule for decimals and `integer` instead of `boolean` for booleans.
+- `matchSchema()` never matched with its default `['put', 'patch']` methods.
+- `R::image()` / `DefaultRule::file()` used `size:2048` (exactly 2 MB); they now use `max:2048`.
+- `R::resetPassword()` validated the token with `exists:password_resets,token`, which never passes on Laravel 11+; the token is now `required|string`.
+- `alpha()`, `alphaNumeric()` and `alphaDash()` can be called without an argument.
+- Compiled rule lists no longer contain gaps when a rule is disabled (e.g. `required(false)`).
+
+### Documentation
+
+- README rewritten (EN + TR): Form Request usage, schema-level helpers, upgrade guide, corrected examples. Every example is executed by `tests/Features/ReadmeExamplesTest.php`.
+
 ## v2.0.0 - 2026-12-19
 
 ### Breaking changes

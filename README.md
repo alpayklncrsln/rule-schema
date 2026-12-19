@@ -1,26 +1,34 @@
 # Rule Schema
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/alpayklncrsln/rule-schema.svg?style=flat-square)](https://packagist.org/packages/alpayklncrsln/rule-schema)
-[![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/alpayklncrsln/rule-schema/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/alpayklncrsln/rule-schema/actions?query=workflow%3Arun-tests+branch%3Amain)
-[![GitHub Code Style Action Status](https://img.shields.io/github/actions/workflow/status/alpayklncrsln/rule-schema/fix-php-code-style-issues.yml?branch=main&label=code%20style&style=flat-square)](https://github.com/alpayklncrsln/rule-schema/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
+[![Tests](https://img.shields.io/github/actions/workflow/status/alpayklncrsln/rule-schema/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/alpayklncrsln/rule-schema/actions/workflows/run-tests.yml)
 [![Total Downloads](https://img.shields.io/packagist/dt/alpayklncrsln/rule-schema.svg?style=flat-square)](https://packagist.org/packages/alpayklncrsln/rule-schema)
+[![License](https://img.shields.io/packagist/l/alpayklncrsln/rule-schema.svg?style=flat-square)](LICENSE.md)
 
-## Language / Dil
+**Fluent, type-safe validation schemas for Laravel.** · **Laravel için akıcı ve tip güvenli doğrulama şemaları.**
 
-This documentation is available in multiple languages. Please choose your preferred language:
+```php
+use Alpayklncrsln\RuleSchema\R;
+use Alpayklncrsln\RuleSchema\RuleSchema;
 
-Bu dokümantasyon birden fazla dilde mevcuttur. Lütfen tercih ettiğiniz dili seçin:
+$rules = RuleSchema::create(
+    R::string('email')->required()->email()->max(255)->unique('users')->lower(),
+    R::numeric('age')->nullable()->integer()->min(18)->default(18)->castToInt(),
+    R::array('tags')->each(R::string()->max(20)->trim()),
+)->getRules();
+```
 
-- [English](README.en.md)
-- [Türkçe](README.tr.md)
+```bash
+composer require alpayklncrsln/rule-schema
+```
 
-## Requirements / Gereksinimler
+PHP 8.3 / 8.4 · Laravel 11, 12, 13
 
-- PHP 8.3, 8.4
-- Laravel 11.x, 12.x, 13.x
+## Documentation / Dokümantasyon
 
-## Quick Overview / Hızlı Genel Bakış
+- 🇬🇧 [English](README.en.md)
+- 🇹🇷 [Türkçe](README.tr.md)
 
-Rule Schema is a powerful Laravel package that provides a fluent interface for building validation rules.
+## License / Lisans
 
-Rule Schema, Laravel uygulamalarında doğrulama kuralları oluşturmak için akıcı bir arayüz sağlayan güçlü bir Laravel paketidir.
+MIT
