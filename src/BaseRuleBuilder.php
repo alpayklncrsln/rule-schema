@@ -116,7 +116,7 @@ abstract class BaseRuleBuilder
             };
         }
 
-        $rules = [$this->attribute => array_filter($ruleData)];
+        $rules = [$this->attribute => array_values(array_filter($ruleData))];
 
         if ($this instanceof ArrayRuleBuilder) {
             if ($this->eachBuilder) {

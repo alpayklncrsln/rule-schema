@@ -344,3 +344,9 @@ test('schema-level helpers: HTTP method specific rules', function (string $metho
     'PATCH' => ['PATCH', ['title', 'patch_only', 'put_or_patch']],
     'DELETE' => ['DELETE', ['title', 'reason']],
 ]);
+
+test('text shortcuts return a plain list of rules', function () {
+    expect(R::text()->getRule()['text'])->toBe(['required', 'string', 'max:16000'])
+        ->and(R::text(isRequired: false)->getRule()['text'])->toBe(['nullable', 'string', 'max:16000'])
+        ->and(R::longText()->getRule()['long_text'])->toBe(['required', 'string', 'max:65000']);
+});

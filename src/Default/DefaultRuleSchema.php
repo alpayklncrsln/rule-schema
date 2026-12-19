@@ -28,7 +28,7 @@ class DefaultRuleSchema
     {
         return RuleSchema::create(
             Rule::make('email')->required()->email()->max()->exists('users', 'email'),
-            Rule::make('token')->required()->exists('password_resets', 'token'),
+            Rule::make('token')->required()->string(),
             Rule::make('password')->required()->min(8)->max()->confirmed(),
         );
     }
