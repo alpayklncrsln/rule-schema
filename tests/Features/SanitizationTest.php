@@ -2,13 +2,14 @@
 
 use Alpayklncrsln\RuleSchema\R;
 use Alpayklncrsln\RuleSchema\RuleSchema;
+use Alpayklncrsln\RuleSchema\RuleSchemaRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 test('base sanitizers and custom transformation', function () {
     $schema = RuleSchema::create(
         R::string('username')->required()->trim()->lower(),
-        R::string('display_name')->transform(fn($val) => 'User: ' . $val),
+        R::string('display_name')->transform(fn ($val) => 'User: '.$val),
         R::numeric('points')->nullable()->default(100)->castToInt()
     );
 
@@ -122,7 +123,8 @@ test('caching schemas containing closures and sanitizers', function () {
 });
 
 test('FormRequest rule schema request sanitization', function () {
-    $request = new class extends Alpayklncrsln\RuleSchema\RuleSchemaRequest {
+    $request = new class extends RuleSchemaRequest
+    {
         public function ruleSchema(): RuleSchema
         {
             return RuleSchema::create(
@@ -137,5 +139,8 @@ test('FormRequest rule schema request sanitization', function () {
 
     $request->validateResolved();
 
-    expect($request->input('name'))->toBe('JOHN DOE');
+    expect($request->input('name'))->toBe('JOHN DOE')
+        ->and($request->validated())->toBe(['name' => 'JOHN DOE'])
+        ->and($request->validated('name'))->toBe('JOHN DOE')
+        ->and($request->safe()->only(['name']))->toBe(['name' => 'JOHN DOE']);
 });

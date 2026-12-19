@@ -4,9 +4,13 @@ namespace Alpayklncrsln\RuleSchema;
 
 use Alpayklncrsln\RuleSchema\Interfaces\HasRuleSchema;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\ValidatedInput;
 
 class RuleSchemaRequest extends FormRequest implements HasRuleSchema
 {
+    /** Validated data after the schema's sanitizers ran (null until validation passed). */
+    protected ?array $sanitizedData = null;
+
     public function rules(): array
     {
         return $this->ruleSchema()->getRules();
@@ -41,6 +45,30 @@ class RuleSchemaRequest extends FormRequest implements HasRuleSchema
             }
         }
 
+        $this->sanitizedData = $validated;
         $this->merge($validated);
+    }
+
+    /**
+     * Validated data with sanitizers / casts applied.
+     */
+    public function validated($key = null, $default = null)
+    {
+        if ($this->sanitizedData === null) {
+            return parent::validated($key, $default);
+        }
+
+        return data_get($this->sanitizedData, $key, $default);
+    }
+
+    public function safe(?array $keys = null)
+    {
+        if ($this->sanitizedData === null) {
+            return parent::safe($keys);
+        }
+
+        $input = new ValidatedInput($this->sanitizedData);
+
+        return is_array($keys) ? $input->only($keys) : $input;
     }
 }
