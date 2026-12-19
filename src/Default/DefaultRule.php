@@ -48,12 +48,12 @@ class DefaultRule
 
     public static function image(string $attribute = 'image'): Rule
     {
-        return Rule::make($attribute)->image()->size(2048);
+        return Rule::make($attribute)->image()->max(2048);
     }
 
     public static function file(string $attribute = 'file'): Rule
     {
-        return Rule::make($attribute)->file()->size(2048);
+        return Rule::make($attribute)->file()->max(2048);
     }
 
     public static function url(string $attribute = 'url', $urls = ['http', 'https']): Rule

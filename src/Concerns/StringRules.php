@@ -7,7 +7,7 @@ namespace Alpayklncrsln\RuleSchema\Concerns;
  */
 trait StringRules
 {
-    public function alpha(string $value, ?string $message = null): static
+    public function alpha(string|bool $value = true, ?string $message = null): static
     {
         $this->rule['alpha'] = $value;
         $this->setMessage(__FUNCTION__, $message);
@@ -22,7 +22,7 @@ trait StringRules
         return $this;
     }
 
-    public function alphaNumeric(string $value, ?string $message = null): static
+    public function alphaNumeric(string|bool $value = true, ?string $message = null): static
     {
         $this->rule['alpha_num'] = $value;
         $this->setMessage('alpha_num', $message);
@@ -37,7 +37,7 @@ trait StringRules
         return $this;
     }
 
-    public function alphaDash(string $value, ?string $message = null): static
+    public function alphaDash(string|bool $value = true, ?string $message = null): static
     {
         $this->rule['alpha_dash'] = $value;
         $this->setMessage('alpha_dash', $message);
