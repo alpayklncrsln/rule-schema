@@ -24,6 +24,9 @@ class RuleSchema implements RuleSchemaInterface
     /** @var array<string, string> field path => label shown in validation messages */
     protected array $attributes = [];
 
+    /** @var array<string, array<string, mixed>> export information by field path */
+    protected array $meta = [];
+
     protected bool $isBail = false;
 
     protected array $builders = [];
@@ -51,11 +54,13 @@ class RuleSchema implements RuleSchemaInterface
                         $this->rules = array_merge($this->rules, $rule->getRule());
                         $this->messages = array_merge($this->messages, $rule->getMessage());
                         $this->attributes = array_merge($this->attributes, $rule->getAttributes());
+                        $this->meta = array_merge($this->meta, $rule->getMeta());
                     } elseif ($rule instanceof RuleSchema) {
                         $this->builders = array_merge($this->builders, $rule->getBuilders());
                         $this->rules = array_merge($this->rules, $rule->getRules());
                         $this->messages = array_merge($this->messages, $rule->getMessages());
                         $this->attributes = array_merge($this->attributes, $rule->getAttributes());
+                        $this->meta = array_merge($this->meta, $rule->getMeta());
                     } else {
                         throw new Exception('Invalid rule type. Must be an instance of '.BaseRuleBuilder::class.' or '.RuleSchema::class.' of them.');
                     }
@@ -94,6 +99,16 @@ class RuleSchema implements RuleSchemaInterface
     public function getMessages(): array
     {
         return $this->messages;
+    }
+
+    /**
+     * Export information (type hints, oneOf, maps, key rules) by field path.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function getMeta(): array
+    {
+        return $this->meta;
     }
 
     /**
@@ -240,6 +255,9 @@ class RuleSchema implements RuleSchemaInterface
                     foreach ($rule->getAttributes() as $key => $label) {
                         $this->attributes[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $label;
                     }
+                    foreach ($rule->getMeta() as $key => $value) {
+                        $this->meta[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $value;
+                    }
                 } elseif ($rule instanceof RuleSchema) {
                     foreach ($rule->getBuilders() as $subBuilder) {
                         $prefixedRule = clone $subBuilder;
@@ -258,6 +276,9 @@ class RuleSchema implements RuleSchemaInterface
                     foreach ($rule->getAttributes() as $key => $label) {
                         $this->attributes[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $label;
                     }
+                    foreach ($rule->getMeta() as $key => $value) {
+                        $this->meta[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $value;
+                    }
                 } else {
                     throw new Exception('Invalid rule type. Must be an instance of '.BaseRuleBuilder::class.' of them.');
                 }
@@ -275,6 +296,7 @@ class RuleSchema implements RuleSchemaInterface
             $this->rules[$rule->getAttribute()] = $rule->getRule()[$rule->getAttribute()];
             $this->messages = array_merge($this->messages, $rule->getMessage());
             $this->attributes = array_merge($this->attributes, $rule->getAttributes());
+            $this->meta = array_merge($this->meta, $rule->getMeta());
         }
 
         return $this;

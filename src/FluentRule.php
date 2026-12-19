@@ -32,6 +32,24 @@ class FluentRule
         return new ArrayRuleBuilder($attribute);
     }
 
+    /**
+     * An object whose keys are data: R::map('stats', R::numeric()->min(0)).
+     */
+    public static function map(string $attribute = '', ?BaseRuleBuilder $values = null): ArrayRuleBuilder
+    {
+        $map = (new ArrayRuleBuilder($attribute))->asMap();
+
+        return $values !== null ? $map->each($values) : $map;
+    }
+
+    /**
+     * A value that may take several shapes: R::oneOf('title', R::string()->max(200), R::map(values: R::string())).
+     */
+    public static function oneOf(string $attribute, BaseRuleBuilder ...$alternatives): Rule
+    {
+        return Rule::make($attribute)->oneOf($alternatives);
+    }
+
     // Reusable Individual Rules from DefaultRule:
     public static function name(string $attribute = 'name', bool $required = true, int $max = 255, bool|string $unique = false): Rule
     {

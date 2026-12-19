@@ -35,6 +35,14 @@ abstract class BaseRuleBuilder
     /** Human-readable field name used in validation messages (Laravel's `attributes()`). */
     protected ?string $label = null;
 
+    /**
+     * Export-only information that compiled rules cannot carry: type hints, oneOf alternatives,
+     * map and key rules. Read by toJsonSchema(), toTypeScript() and fake().
+     *
+     * @var array<string, mixed>
+     */
+    protected array $meta = [];
+
     public function __construct(string $attribute = '')
     {
         $this->attribute = $attribute;
@@ -104,6 +112,113 @@ abstract class BaseRuleBuilder
     }
 
     /**
+     * Describe a field the exporters cannot infer, e.g. a custom() rule or a macro:
+     * ->typeHint(ts: 'string | Record<string, string>', jsonSchema: ['type' => ['string', 'object']]).
+     *
+     * @param  array<string, mixed>|null  $jsonSchema
+     */
+    public function typeHint(?string $ts = null, ?array $jsonSchema = null): static
+    {
+        $this->meta['ts'] = $ts;
+        $this->meta['jsonSchema'] = $jsonSchema;
+
+        return $this;
+    }
+
+    /**
+     * The value must pass at least one of the builders: R::string('title')->oneOf([R::string(), R::map(values: R::string())]).
+     * Exported as anyOf / a TypeScript union.
+     *
+     * @param  array<int, BaseRuleBuilder>  $alternatives
+     */
+    public function oneOf(array $alternatives, ?string $message = null): static
+    {
+        $this->meta['oneOf'] = array_values($alternatives);
+        $this->compiledRules = null;
+        $this->rule['one_of_rule'] = new Rules\OneOf(array_values($alternatives), $message);
+
+        return $this;
+    }
+
+    /**
+     * Export information keyed by field path, like getAttributes().
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function getMeta(): array
+    {
+        $meta = array_filter($this->meta, fn ($value) => $value !== null);
+        $all = $meta !== [] ? [$this->attribute => $meta] : [];
+
+        if ($this instanceof ArrayRuleBuilder) {
+            if ($this->eachBuilder) {
+                foreach ($this->eachBuilder->getMeta() as $subKey => $value) {
+                    $all[($this->attribute !== '' ? $this->attribute.'.*' : '*').($subKey !== '' ? '.'.$subKey : '')] = $value;
+                }
+            }
+            foreach ($this->childBuilders ?? [] as $child) {
+                foreach ($child->getMeta() as $subKey => $value) {
+                    $all[($this->attribute !== '' ? $this->attribute.'.' : '').$subKey] = $value;
+                }
+            }
+        }
+
+        return $all;
+    }
+
+    /**
+     * A copy of this builder under another field name (children and each() follow it).
+     */
+    public function withAttribute(string $attribute): static
+    {
+        $copy = clone $this;
+        $copy->attribute = $attribute;
+        $copy->compiledRules = null;
+        $copy->compiledMessages = null;
+
+        return $copy;
+    }
+
+    /**
+     * Only this field's own rules, e.g. for a Filament field's ->rules().
+     *
+     * @return array<int, mixed>
+     */
+    public function fieldRules(): array
+    {
+        return $this->getRule()[$this->attribute] ?? [];
+    }
+
+    /**
+     * This builder and everything nested in it as one rule object, e.g. for a Filament
+     * KeyValue / Repeater / JSON field: ->rules([R::array()->children([...])->asRule('json_decode')]).
+     *
+     * @param  (Closure(mixed): mixed)|string|null  $decode  applied to the raw value first
+     */
+    public function asRule(Closure|string|null $decode = null): Rules\SchemaRule
+    {
+        if (is_string($decode)) {
+            $decode = $decode === 'json_decode'
+                ? fn (mixed $value) => is_string($value) ? json_decode($value, true) : $value
+                : Closure::fromCallable($decode);
+        }
+
+        return new Rules\SchemaRule($this, $decode);
+    }
+
+    /**
+     * Put a raw rule before all others (rules run in order: e.g. a rule that must decide first).
+     */
+    public function prependRule(mixed $rule): static
+    {
+        $this->compiledRules = null;
+        $this->compiledMessages = null;
+        $this->rule = ['rule.prepend'.count($this->rule) => $rule] + $this->rule;
+
+        return $this;
+    }
+
+    /**
      * Labels keyed by field path, including those of children() and each() builders.
      *
      * @return array<string, string>
@@ -144,12 +259,49 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
+    /**
+     * Rules whose parameters name other fields: 'first' (only the first parameter), 'all', or
+     * 'maybe' (the first parameter, when it names a field rather than a value or a date).
+     */
+    protected const FIELD_PARAMETERS = [
+        'required_if' => 'first', 'required_unless' => 'first', 'prohibited_if' => 'first', 'prohibited_unless' => 'first',
+        'present_if' => 'first', 'present_unless' => 'first', 'missing_if' => 'first', 'missing_unless' => 'first',
+        'exclude_if' => 'first', 'exclude_unless' => 'first', 'accepted_if' => 'first', 'declined_if' => 'first',
+        'required_with' => 'all', 'required_with_all' => 'all', 'required_without' => 'all', 'required_without_all' => 'all',
+        'prohibits' => 'all', 'present_with' => 'all', 'present_with_all' => 'all', 'missing_with' => 'all',
+        'missing_with_all' => 'all', 'exclude_with' => 'all', 'exclude_without' => 'all',
+        'required_if_accepted' => 'all', 'required_if_declined' => 'all', 'prohibited_if_accepted' => 'all',
+        'prohibited_if_declined' => 'all', 'same' => 'all', 'different' => 'all', 'in_array' => 'all', 'confirmed' => 'all',
+        'gt' => 'maybe', 'gte' => 'maybe', 'lt' => 'maybe', 'lte' => 'maybe', 'after' => 'maybe', 'after_or_equal' => 'maybe',
+        'before' => 'maybe', 'before_or_equal' => 'maybe', 'date_equals' => 'maybe',
+    ];
+
     public function getRule(): array
     {
         if ($this->compiledRules !== null) {
             return $this->compiledRules;
         }
 
+        ['rules' => $rules, 'refs' => $refs] = $this->compileTree();
+
+        // References nobody claimed point at the root: drop the "/" and "../" markers.
+        foreach ($refs as $ref) {
+            if ($ref['state'] !== 'resolved') {
+                $rules = static::rewriteParameter($rules, $ref, static::rootName(static::parameter($rules, $ref)));
+            }
+        }
+
+        return $this->compiledRules = $rules;
+    }
+
+    /**
+     * Compiles this builder's own rules and remembers every parameter that names another field,
+     * so that ArrayRuleBuilder::children() can resolve sibling names relative to its own path.
+     *
+     * @return array{rules: array<string, array<int, mixed>>, refs: array<int, array{key: string, rule: int, param: int, state: string, ups: int}>}
+     */
+    protected function compileTree(): array
+    {
         $ruleData = [];
         foreach ($this->rule as $key => $value) {
             $ruleData[] = match (true) {
@@ -161,28 +313,67 @@ abstract class BaseRuleBuilder
             };
         }
 
-        $rules = [$this->attribute => array_values(array_filter($ruleData))];
+        $compiled = array_values(array_filter($ruleData));
+        $refs = [];
 
-        if ($this instanceof ArrayRuleBuilder) {
-            if ($this->eachBuilder) {
-                $eachRules = $this->eachBuilder->getRule();
-                foreach ($eachRules as $subAttr => $subRules) {
-                    $newKey = ($this->attribute !== '' ? $this->attribute.'.*' : '*').($subAttr !== '' ? '.'.$subAttr : '');
-                    $rules[$newKey] = $subRules;
-                }
+        foreach ($compiled as $index => $rule) {
+            if (! is_string($rule) || ! str_contains($rule, ':')) {
+                continue;
             }
-            if ($this->childBuilders) {
-                foreach ($this->childBuilders as $child) {
-                    $childRules = $child->getRule();
-                    foreach ($childRules as $subAttr => $subRules) {
-                        $newKey = ($this->attribute !== '' ? $this->attribute.'.' : '').$subAttr;
-                        $rules[$newKey] = $subRules;
-                    }
+
+            [$name, $parameters] = explode(':', $rule, 2);
+            $kind = static::FIELD_PARAMETERS[$name] ?? null;
+            if ($kind === null) {
+                continue;
+            }
+
+            foreach (explode(',', $parameters) as $position => $parameter) {
+                if ($kind !== 'all' && $position > 0) {
+                    break;
                 }
+
+                $refs[] = [
+                    'key' => $this->attribute,
+                    'rule' => $index,
+                    'param' => $position,
+                    'state' => 'pending',
+                    'ups' => substr_count((string) preg_replace('/^((?:\.\.\/)*).*$/s', '$1', $parameter), '../'),
+                ];
             }
         }
 
-        return $this->compiledRules = $rules;
+        return ['rules' => [$this->attribute => $compiled], 'refs' => $refs];
+    }
+
+    /**
+     * @param  array<string, array<int, mixed>>  $rules
+     * @param  array{key: string, rule: int, param: int}  $ref
+     */
+    protected static function parameter(array $rules, array $ref): string
+    {
+        $parameters = explode(',', explode(':', (string) $rules[$ref['key']][$ref['rule']], 2)[1]);
+
+        return $parameters[$ref['param']];
+    }
+
+    /**
+     * @param  array<string, array<int, mixed>>  $rules
+     * @param  array{key: string, rule: int, param: int}  $ref
+     * @return array<string, array<int, mixed>>
+     */
+    protected static function rewriteParameter(array $rules, array $ref, string $value): array
+    {
+        [$name, $parameters] = explode(':', (string) $rules[$ref['key']][$ref['rule']], 2);
+        $parameters = explode(',', $parameters);
+        $parameters[$ref['param']] = $value;
+        $rules[$ref['key']][$ref['rule']] = $name.':'.implode(',', $parameters);
+
+        return $rules;
+    }
+
+    protected static function rootName(string $parameter): string
+    {
+        return ltrim((string) preg_replace('/^(?:\.\.\/)+/', '', $parameter), '/');
     }
 
     // Generic Rules:
@@ -866,11 +1057,13 @@ abstract class BaseRuleBuilder
             'messages' => $this->messages,
             'sanitizers' => $serializedSanitizers,
             'label' => $this->label,
+            'meta' => $this->meta,
         ];
 
         if ($this instanceof ArrayRuleBuilder) {
             $data['eachBuilder'] = $this->eachBuilder;
             $data['childBuilders'] = $this->childBuilders;
+            $data['whenPresent'] = $this->whenPresent;
         }
 
         return $data;
@@ -882,6 +1075,7 @@ abstract class BaseRuleBuilder
         $this->rule = $data['rule'];
         $this->messages = $data['messages'];
         $this->label = $data['label'] ?? null;
+        $this->meta = $data['meta'] ?? [];
         $this->sanitizers = [];
 
         foreach ($data['sanitizers'] as $sanitizer) {
@@ -895,6 +1089,7 @@ abstract class BaseRuleBuilder
         if ($this instanceof ArrayRuleBuilder) {
             $this->eachBuilder = $data['eachBuilder'] ?? null;
             $this->childBuilders = $data['childBuilders'] ?? null;
+            $this->whenPresent = $data['whenPresent'] ?? null;
         }
     }
 

@@ -9,6 +9,7 @@ use Alpayklncrsln\RuleSchema\RuleSchema;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\Mime\MimeTypes;
 
 /**
@@ -22,6 +23,12 @@ class FakeDataGenerator
 {
     protected int $sequence = 0;
 
+    /** @var array<string, mixed> */
+    protected array $overrides = [];
+
+    /** Dot path of the field being generated, for error messages. */
+    protected string $path = '';
+
     public function __construct(protected SchemaAnalyzer $analyzer = new SchemaAnalyzer) {}
 
     /**
@@ -30,6 +37,7 @@ class FakeDataGenerator
      */
     public function generate(RuleSchema $schema, array $overrides = []): array
     {
+        $this->overrides = $overrides;
         $data = $this->object($this->analyzer->analyze($schema));
 
         foreach ($overrides as $path => $value) {
@@ -43,7 +51,7 @@ class FakeDataGenerator
      * @param  array<string, mixed>  $node
      * @return array<string, mixed>
      */
-    protected function object(array $node): array
+    protected function object(array $node, string $path = ''): array
     {
         $data = [];
 
@@ -52,7 +60,16 @@ class FakeDataGenerator
                 continue;
             }
 
-            $data[$name] = $this->value($child);
+            $childPath = ($path === '' ? '' : $path.'.').$name;
+
+            // Overridden: don't generate (a pattern we cannot satisfy must not fail here).
+            if (array_key_exists($childPath, $this->overrides)) {
+                $data[$name] = $this->overrides[$childPath];
+
+                continue;
+            }
+
+            $data[$name] = $this->value($child, $childPath);
 
             if (! empty($child['confirmed'])) {
                 $data[is_string($child['confirmed']) ? $child['confirmed'] : $name.'_confirmation'] = $data[$name];
@@ -87,9 +104,18 @@ class FakeDataGenerator
     /**
      * @param  array<string, mixed>  $node
      */
-    protected function value(array $node): mixed
+    protected function value(array $node, string $path = ''): mixed
     {
         $this->sequence++;
+        $this->path = $path;
+
+        if (isset($node['oneOf'][0])) {
+            return $this->value($node['oneOf'][0], $path);
+        }
+
+        if (! empty($node['map'])) {
+            return $this->map($node, $path);
+        }
 
         if (isset($node['enum']) && $node['enum'] !== []) {
             return $node['enum'][0];
@@ -104,8 +130,8 @@ class FakeDataGenerator
         }
 
         return match ($node['type'] ?? null) {
-            'object' => $this->object($node),
-            'array' => $this->list($node),
+            'object' => $this->object($node, $path),
+            'array' => $this->list($node, $path),
             'boolean' => true,
             'integer' => $this->integer($node),
             'number' => $this->number($node),
@@ -116,9 +142,29 @@ class FakeDataGenerator
 
     /**
      * @param  array<string, mixed>  $node
+     * @return array<string, mixed>
+     */
+    protected function map(array $node, string $path): array
+    {
+        $count = max(1, (int) ($node['min'] ?? 2));
+        if (isset($node['max'])) {
+            $count = min($count, (int) $node['max']);
+        }
+
+        $map = [];
+        for ($i = 0; count($map) < $count && $i < $count * 5; $i++) {
+            $key = isset($node['keys']) ? (string) $this->value(['type' => 'string'] + $node['keys'], $path.'.<key>') : 'key_'.($i + 1);
+            $map[$key] = isset($node['items']) ? $this->value($node['items'], $path.'.'.$key) : 'value';
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
      * @return array<int|string, mixed>
      */
-    protected function list(array $node): array
+    protected function list(array $node, string $path = ''): array
     {
         if (isset($node['anyKeys']) && ! isset($node['items'])) {
             return array_fill_keys(array_unique(array_merge($node['requiredKeys'] ?? [], [$node['anyKeys'][0]])), 'value');
@@ -135,7 +181,7 @@ class FakeDataGenerator
 
         $items = [];
         for ($i = 0; $i < $count; $i++) {
-            $items[] = isset($node['items']) ? $this->value($node['items']) : 'item'.(++$this->sequence);
+            $items[] = isset($node['items']) ? $this->value($node['items'], $path.'.'.$i) : 'item'.(++$this->sequence);
         }
 
         foreach ($node['contains'] ?? [] as $i => $required) {
@@ -210,7 +256,7 @@ class FakeDataGenerator
     {
         $email = "user{$this->sequence}@example.com";
 
-        if (isset($node['max']) && strlen($email) > $node['max']) {
+        if (isset($node['max']) && mb_strlen($email) > $node['max']) {
             $email = substr("u{$this->sequence}", 0, max(1, (int) $node['max'] - 4)).'@x.io';
         }
 
@@ -255,13 +301,13 @@ class FakeDataGenerator
         }
 
         if (isset($node['pattern'])) {
-            return $this->fromPattern($node) ?? 'value';
+            return $this->fromPattern($node, $node['pattern']);
         }
 
         $text = $this->text($node);
 
         if (isset($node['notPattern']) && @preg_match($node['notPattern'], $text) === 1) {
-            return $this->fromPattern($node + ['pattern' => '/^/']) ?? $text;
+            return $this->fromPattern($node, '/^[a-z]+$/');
         }
 
         return $text;
@@ -284,13 +330,14 @@ class FakeDataGenerator
             default => 'Sample text '.$this->sequence,
         };
 
-        $length = max($min, min($max, strlen($prefix.$base.$suffix)));
-        $body = str_pad($base, max(0, $length - strlen($prefix) - strlen($suffix)), 'x');
-        $value = substr($prefix.$body, 0, max(strlen($prefix), $length - strlen($suffix))).$suffix;
+        // Laravel measures strings with mb_strlen: so does this.
+        $length = max($min, min($max, mb_strlen($prefix.$base.$suffix)));
+        $body = mb_str_pad($base, max(0, $length - mb_strlen($prefix) - mb_strlen($suffix)), 'x');
+        $value = mb_substr($prefix.$body, 0, max(mb_strlen($prefix), $length - mb_strlen($suffix))).$suffix;
 
         return match (true) {
-            ! empty($node['uppercase']) => strtoupper($value),
-            ! empty($node['lowercase']) => strtolower($value),
+            ! empty($node['uppercase']) => mb_strtoupper($value),
+            ! empty($node['lowercase']) => mb_strtolower($value),
             default => $value,
         };
     }
@@ -306,34 +353,22 @@ class FakeDataGenerator
     }
 
     /**
-     * Tries simple candidates against the field's regex and length rules.
+     * A random value that matches the field's regex, length rules and not_regex.
      *
      * @param  array<string, mixed>  $node
      */
-    protected function fromPattern(array $node): ?string
+    protected function fromPattern(array $node, string $pattern): string
     {
-        $candidates = [];
-        foreach (range(1, 16) as $length) {
-            $candidates[] = substr('5321234567890123', 0, $length);
-            $candidates[] = substr('abcdefghijklmnop', 0, $length);
-            $candidates[] = substr('ABCDEFGHIJKLMNOP', 0, $length);
-            $candidates[] = substr('abc123def456ghi7', 0, $length);
-        }
-        foreach (['12345-6789', '+905321234567', 'TR'.str_repeat('1', 24), 'Sample Text', 'sample-text', 'sample_text', 'Ab1!'] as $candidate) {
-            $candidates[] = $candidate;
-        }
-
         $min = (int) ($node['size'] ?? $node['min'] ?? 0);
         $max = (int) ($node['size'] ?? $node['max'] ?? PHP_INT_MAX);
 
-        foreach ($candidates as $candidate) {
-            if (strlen($candidate) >= $min && strlen($candidate) <= $max && @preg_match($node['pattern'], $candidate) === 1
-                && (! isset($node['notPattern']) || @preg_match($node['notPattern'], $candidate) !== 1)) {
-                return $candidate;
-            }
-        }
+        try {
+            return (new RegexGenerator)->generate($pattern, $min, $max, $node['notPattern'] ?? null);
+        } catch (RuntimeException $e) {
+            $field = $this->path !== '' ? $this->path : 'a field';
 
-        return null;
+            throw new RuntimeException("Cannot generate fake data for [{$field}]: {$e->getMessage()} Pass a value instead: fake(['{$field}' => '...']).", 0, $e);
+        }
     }
 
     /**

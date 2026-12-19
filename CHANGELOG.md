@@ -2,6 +2,24 @@
 
 All notable changes to `rule-schema` will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- **Field references inside `children()`** (`requiredIf('type')`, `same`, `gte`, `requiredWith`, `exclude_if` …) now point at the sibling field instead of a root field with the same name, which silently never matched. `../name` reaches one object up, `/name` the root. Full paths keep working.
+- **Optional objects**: the children of an object marked `nullable()`, `sometimes()` or the new `whenPresent()` are only checked when the object is given (`exclude_without:<object>` is prepended). Objects without such a marker behave as before.
+- **`fake()` and regex**: values are generated from the pattern (classes, quantifiers, groups, alternation, `\d \w \p{Ll}` …) and vary between calls; a pattern that cannot be satisfied throws an exception naming the field instead of returning `"value"`. Overridden fields are not generated. Lengths are counted with `mb_strlen`, like Laravel.
+- **TypeScript / JSON Schema**: a plain `array` field is `Record<string, unknown> | unknown[]` (`["array", "object"]`); `list` keeps `unknown[]`. Fields with `exclude*` or `sometimes` rules are optional keys. Empty field schemas are written as `{}` instead of `[]`.
+
+### Added
+
+- `R::map()` / `->asMap()`: objects whose keys are data; exported as `Record<string, T>` / `additionalProperties`.
+- `->keys(builder)`: validates every key of an array; exported as `propertyNames`.
+- `R::oneOf()` / `->oneOf([...])`: the value must pass one of several builders; exported as `anyOf` / a union.
+- `->typeHint(ts:, jsonSchema:)` for fields the exporters cannot infer (custom rules, macros).
+- `->fieldRules()` and `->asRule($decode)` for Filament and other places that take one field's rules.
+- `->prependRule()` puts a raw rule before all others.
+
 ## v2.4.0 - 2026-12-19
 
 ### Added

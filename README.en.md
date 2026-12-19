@@ -68,7 +68,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 ## Installation
 
 ```bash
-composer require alpayklncrsln/rule-schema
+composer require "alpayklncrsln/rule-schema:^2.5"
 ```
 
 The service provider is auto-discovered. There is nothing to publish or configure.
@@ -355,6 +355,63 @@ $rules = RuleSchema::create(
 // ]
 ```
 
+
+### Field references inside `children()`
+
+Inside `children()`, a field name in a rule (`requiredIf('type')`, `same`, `gte`, `requiredWith`, `exclude_if` …)
+means the **sibling** field. It is joined to the object's path, so a nested schema can be reused anywhere. Use
+`../name` for a field one object up and `/name` for a field at the root.
+
+An object marked optional with `nullable()`, `sometimes()` or `whenPresent()` only checks its children when it is
+given: every child key gets `exclude_without:<object>`. Without that marker, Laravel's own behaviour stays: a
+`required` child then makes the object required.
+
+```php
+$rules = RuleSchema::create(
+    R::array('choices')->each(R::array()->children([
+        R::string('text')->required(),
+        R::array('requirement')->nullable()->children([
+            R::string('type')->required()->in(['stat', 'flag']),
+            R::numeric('min')->requiredIf('type', ['stat']),   // sibling
+            R::string('hint')->requiredWith(['../text']),       // one level up
+            R::string('season')->requiredIf('/mode', ['story']), // root
+        ]),
+    ])),
+)->getRules();
+
+// [
+//     'choices'                     => ['array'],
+//     'choices.*'                   => ['array'],
+//     'choices.*.text'              => ['string', 'required'],
+//     'choices.*.requirement'       => ['array', 'nullable'],
+//     'choices.*.requirement.type'  => ['exclude_without:choices.*.requirement', 'string', 'required', 'in:stat,flag'],
+//     'choices.*.requirement.min'   => ['exclude_without:choices.*.requirement', 'numeric', 'required_if:choices.*.requirement.type,stat'],
+//     'choices.*.requirement.hint'  => ['exclude_without:choices.*.requirement', 'string', 'required_with:choices.*.text'],
+//     'choices.*.requirement.season' => ['exclude_without:choices.*.requirement', 'string', 'required_if:mode,story'],
+// ]
+```
+
+Laravel replaces the `*` of a reference with the index of the item being validated, so `min` looks at the `type`
+of its own choice.
+
+### Maps, key rules and "one of"
+
+```php
+RuleSchema::create(
+    // {"dikkat": 40, "odak": 10}: keys are data, values follow the builder
+    R::map('stats', R::numeric()->integer()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/')),
+
+    // a plain string or a {"tr": "...", "en": "..."} map
+    R::oneOf('title', R::string()->max(200), R::map(values: R::string())),
+);
+```
+
+- `R::map()` validates like `each()` (`stats.*`), and exports as an object: `Record<string, number>` in TypeScript,
+  `additionalProperties` in JSON Schema. `->asMap()` turns any `R::array()->each(...)` into one.
+- `->keys(builder)` checks every key; exported as `propertyNames`.
+- `R::oneOf()` (or `->oneOf([...])` on any builder, also inside a macro) passes when one alternative passes;
+  exported as `anyOf` / `A | B`. Messages: `rule-schema::validation.one_of` and `.keys` (English and Turkish).
+
 ---
 
 ## Multiple files & images
@@ -411,7 +468,7 @@ R::string('identity_number')->required()->custom(
 );
 ```
 
-`rule()` appends any raw Laravel rule (a string, a rule object or a closure) as-is: `Rule::make('code')->rule('alpha:ascii')`.
+`rule()` appends any raw Laravel rule (a string, a rule object or a closure) as-is: `Rule::make('code')->rule('alpha:ascii')`. `prependRule()` puts one before all others.
 
 ---
 
@@ -705,6 +762,22 @@ class ProfileForm extends Component
 }
 ```
 
+
+**Filament.** `fieldRules()` gives one field's own rules; `asRule()` turns a whole nested builder into one rule object
+(Filament calls closures in `rules()` with its own injection, so it has to be an object):
+
+```php
+TextInput::make('title')->rules(R::string('title')->required()->max(200)->fieldRules());
+
+KeyValue::make('stats')->rules([
+    R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule(),
+]);
+
+Textarea::make('settings')->rules([
+    R::array('settings')->children([R::string('theme')->required()])->asRule('json_decode'),
+]);
+```
+
 ---
 
 ## Multi-step forms
@@ -760,6 +833,11 @@ export interface ProductForm {
 
 Types, `required`, `nullable`, lengths, ranges, `in` / enums, formats (email, uri, uuid, date, …), patterns, file types, nested `children()` / `each()`, labels (as `title`) and `confirmed` fields are exported. Rules without an equivalent (`exists`, `unique`, `required_if`, …) are kept in `x-laravel-rules` when you pass `withLaravelRules: true`.
 
+A field the exporters cannot infer (a `custom()` rule, a macro) can describe itself:
+`->typeHint(ts: 'string | Record<string, string>', jsonSchema: ['type' => ['string', 'object']])`. A plain `array`
+field without `each()` / `children()` exports as `Record<string, unknown> | unknown[]` (`array` / `object`), since
+Laravel accepts both; add the `list` rule for a list. Fields with `exclude*` or `sometimes` rules are optional keys.
+
 From the command line:
 
 ```bash
@@ -781,7 +859,7 @@ $data = (new StoreProductRequest)->ruleSchema()->fake(['name' => 'Desk Lamp']); 
 $this->postJson('/api/products', $data)->assertCreated();
 ```
 
-It respects types, lengths, ranges, `in` / enums, formats, `regex`, dates (`after`, `before`, `date_format`), files (`image`, `mimes`, size, `dimensions`), nested arrays, `confirmed` and `same`, and generates valid T.C. identity numbers, tax numbers, IBANs, phone numbers and plates. Values checked against the database (`exists`, `unique`) or the network (`email:dns`) cannot be guaranteed: override them. `php artisan rule-schema:fake StoreProductRequest` prints an example.
+It respects types, lengths (counted in characters, like Laravel), ranges, `in` / enums, formats, `regex` (values are generated from the pattern, varied on every call; a pattern it cannot satisfy throws an exception naming the field instead of returning invalid data), dates (`after`, `before`, `date_format`), files (`image`, `mimes`, size, `dimensions`), nested arrays, `confirmed` and `same`, and generates valid T.C. identity numbers, tax numbers, IBANs, phone numbers and plates. Values checked against the database (`exists`, `unique`) or the network (`email:dns`) cannot be guaranteed: override them. `php artisan rule-schema:fake StoreProductRequest` prints an example.
 
 ---
 

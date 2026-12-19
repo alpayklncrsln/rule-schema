@@ -7,4 +7,6 @@ return [
     'turkish_phone' => 'The :attribute field must be a valid Turkish phone number.',
     'turkish_mobile_phone' => 'The :attribute field must be a valid Turkish mobile phone number.',
     'turkish_license_plate' => 'The :attribute field must be a valid Turkish license plate.',
+    'one_of' => 'The :attribute field does not match any of the allowed formats.',
+    'keys' => 'The :attribute field has an invalid key: :key.',
 ];

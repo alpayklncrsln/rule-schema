@@ -7,4 +7,6 @@ return [
     'turkish_phone' => ':attribute geçerli bir telefon numarası olmalıdır.',
     'turkish_mobile_phone' => ':attribute geçerli bir cep telefonu numarası olmalıdır.',
     'turkish_license_plate' => ':attribute geçerli bir araç plakası olmalıdır.',
+    'one_of' => ':attribute izin verilen biçimlerin hiçbirine uymuyor.',
+    'keys' => ':attribute geçersiz bir anahtar içeriyor: :key.',
 ];

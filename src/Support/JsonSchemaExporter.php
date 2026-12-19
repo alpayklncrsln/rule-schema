@@ -67,6 +67,20 @@ class JsonSchemaExporter
     }
 
     /**
+     * A subschema: an empty one (a field with no exportable rule) must be the JSON object {},
+     * which PHP's json_encode only writes for an object.
+     *
+     * @param  array<string, mixed>  $node
+     * @return array<string, mixed>|\stdClass
+     */
+    protected function schemaOf(array $node): array|\stdClass
+    {
+        $schema = $this->convert($node);
+
+        return $schema === [] ? new \stdClass : $schema;
+    }
+
+    /**
      * @param  array<string, mixed>  $node
      * @return array<string, mixed>
      */
@@ -78,6 +92,27 @@ class JsonSchemaExporter
             $schema['title'] = $node['label'];
         }
 
+        // typeHint(jsonSchema: [...]) describes the field exactly
+        if (isset($node['jsonSchemaHint'])) {
+            $hint = $node['jsonSchemaHint'];
+            if (! empty($node['nullable'])) {
+                $hint = isset($hint['type'])
+                    ? ['type' => array_values(array_unique([...(array) $hint['type'], 'null']))] + $hint
+                    : ['anyOf' => [$hint, ['type' => 'null']]];
+            }
+
+            return $schema + $hint;
+        }
+
+        if (isset($node['oneOf'])) {
+            $alternatives = array_map(fn (array $alternative) => $this->schemaOf($alternative), $node['oneOf']);
+            if (! empty($node['nullable'])) {
+                $alternatives[] = ['type' => 'null'];
+            }
+
+            return $schema + ['anyOf' => $alternatives];
+        }
+
         $type = match ($node['type'] ?? null) {
             'file' => 'string',
             null => null,
@@ -85,7 +120,11 @@ class JsonSchemaExporter
         };
 
         if ($type !== null) {
-            $schema['type'] = ! empty($node['nullable']) ? [$type, 'null'] : $type;
+            $types = ! empty($node['anyArray']) ? ['array', 'object'] : [$type];
+            if (! empty($node['nullable'])) {
+                $types[] = 'null';
+            }
+            $schema['type'] = count($types) === 1 ? $types[0] : $types;
         }
 
         if (($node['type'] ?? null) === 'file') {
@@ -101,7 +140,7 @@ class JsonSchemaExporter
             'string' => $schema += $this->stringKeywords($node),
             'integer', 'number' => $schema += $this->numberKeywords($node),
             'array' => $schema += $this->arrayKeywords($node),
-            'object' => $schema += $this->objectKeywords($node),
+            'object' => $schema += ! empty($node['map']) ? $this->mapKeywords($node) : $this->objectKeywords($node),
             default => null,
         };
 
@@ -226,7 +265,7 @@ class JsonSchemaExporter
         $schema = [];
 
         if (isset($node['items'])) {
-            $schema['items'] = $this->convert($node['items']);
+            $schema['items'] = $this->schemaOf($node['items']);
             if (! empty($node['items']['distinct'])) {
                 $schema['uniqueItems'] = true;
             }
@@ -258,6 +297,20 @@ class JsonSchemaExporter
      * @param  array<string, mixed>  $node
      * @return array<string, mixed>
      */
+    protected function mapKeywords(array $node): array
+    {
+        return array_filter([
+            'additionalProperties' => isset($node['items']) ? $this->schemaOf($node['items']) : null,
+            'propertyNames' => isset($node['keys']) ? $this->schemaOf(['type' => 'string'] + $node['keys']) : null,
+            'minProperties' => isset($node['min']) ? (int) $node['min'] : null,
+            'maxProperties' => isset($node['max']) ? (int) $node['max'] : null,
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @return array<string, mixed>
+     */
     protected function objectKeywords(array $node): array
     {
         $properties = [];
@@ -268,7 +321,7 @@ class JsonSchemaExporter
                 continue;
             }
 
-            $properties[$name] = $this->convert($child);
+            $properties[$name] = $this->schemaOf($child);
 
             if (! empty($child['required'])) {
                 $required[] = $name;

@@ -95,6 +95,15 @@ Also: `patchSchema()`, `deleteSchema()`, `matchSchema(['put', 'patch'], ...)`, `
 
 Sanitizers run after validation passes, in the order written: `trim()`, `lower()`, `upper()`, `stripTags()`, `slug()`, `castToInt()`, `castToFloat()`, `castToCarbon()`, `default($value)`, `sanitize(fn ($value) => ...)`. They also run inside `each()` and `children()`.
 
+## Nested references, optional objects, maps
+
+- Inside `children()`, field names in rules (`requiredIf('type', [...])`, `same`, `gte`, `requiredWith`) mean the sibling field; use `../name` for one object up and `/name` for the root. Don't write full paths.
+- Mark optional objects with `nullable()` (or `whenPresent()`): their children are then only validated when the object is given.
+- Objects keyed by data: `R::map('stats', R::numeric())->keys(R::string()->regex('/^[a-z_]+$/'))`, not `each()`.
+- Several shapes: `R::oneOf('title', R::string(), R::map(values: R::string()))`.
+- Custom rules / macros: `->typeHint(ts: '...', jsonSchema: [...])` so exports stay typed.
+- Filament: `->fieldRules()` for one field, `->asRule('json_decode')` for a nested value.
+
 ## Labels
 
 `->label('Ürün adı')` names a field in validation messages (Laravel's `attributes()`); nested labels get their full path (`address.city`, `items.*.qty`). `$schema->labels([...])` sets several at once. Form Requests and Livewire pick them up automatically.

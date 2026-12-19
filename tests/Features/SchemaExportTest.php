@@ -40,7 +40,7 @@ test('JSON Schema export maps types, constraints, formats and required fields', 
 
     expect($json['$schema'])->toBe('https://json-schema.org/draft/2020-12/schema')
         ->and($json['title'])->toBe('Product')
-        ->and($json['required'])->toBe(['name', 'price', 'qty', 'email', 'password'])
+        ->and($json['required'])->toBe(['name', 'price', 'qty', 'address', 'email', 'password'])
         ->and($json['properties']['name'])->toBe(['title' => 'Ürün adı', 'type' => 'string', 'maxLength' => 120])
         ->and($json['properties']['price'])->toBe(['type' => 'number', 'minimum' => 0, 'multipleOf' => 0.01])
         ->and($json['properties']['qty'])->toBe(['type' => 'integer', 'minimum' => 1, 'maximum' => 5])
@@ -79,7 +79,7 @@ test('TypeScript output marks optional, nullable, enum, nested and confirmed fie
             released_at?: string | null;
             shown_at?: string | null;
             tags?: string[] | null;
-            address?: {
+            address: {
                 city: string;
                 zip?: string;
             };

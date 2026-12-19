@@ -2,6 +2,7 @@
 
 namespace Alpayklncrsln\RuleSchema\Support;
 
+use Alpayklncrsln\RuleSchema\BaseRuleBuilder;
 use Alpayklncrsln\RuleSchema\Rules\Iban;
 use Alpayklncrsln\RuleSchema\Rules\TurkishIdentityNumber;
 use Alpayklncrsln\RuleSchema\Rules\TurkishLicensePlate;
@@ -42,14 +43,19 @@ class SchemaAnalyzer
     {
         $root = ['type' => 'object', 'properties' => []];
         $labels = $schema->getAttributes();
+        $meta = $schema->getMeta();
 
         foreach ($schema->getRules() as $path => $rules) {
-            $node = $this->describe((array) $rules);
+            $segments = explode('.', (string) $path);
+            $node = $this->describe((array) $rules, implode('.', array_slice($segments, 0, -1)));
             if (isset($labels[$path])) {
                 $node['label'] = $labels[$path];
             }
+            if (isset($meta[$path])) {
+                $node += $this->describeMeta($meta[$path]);
+            }
 
-            $this->place($root, explode('.', (string) $path), $node);
+            $this->place($root, $segments, $node);
         }
 
         return $this->finalize($root);
@@ -59,8 +65,10 @@ class SchemaAnalyzer
      * @param  array<int, mixed>  $rules
      * @return array<string, mixed>
      */
-    public function describe(array $rules): array
+    public function describe(array $rules, string $parentPath = ''): array
     {
+        $optionalKey = false;
+
         $node = ['type' => null, 'required' => false, 'nullable' => false, 'rules' => []];
         $hints = [];
 
@@ -121,7 +129,7 @@ class SchemaAnalyzer
                 'digits', 'digits_between', 'max_digits', 'min_digits' => $hints[] = 'digits',
                 'boolean' => $hints[] = 'boolean',
                 // distinct sits on the items (tags.*), so it says nothing about the field's own type
-                'array', 'required_array_keys', 'contains', 'doesnt_contain', 'in_array_keys' => $hints[] = 'array',
+                'array', 'list', 'required_array_keys', 'contains', 'doesnt_contain', 'in_array_keys' => $hints[] = 'array',
                 'file', 'image', 'mimes', 'mimetypes', 'dimensions', 'extensions' => $hints[] = 'file',
                 'date', 'date_format', 'date_equals', 'after', 'after_or_equal', 'before', 'before_or_equal' => $hints[] = 'date',
                 'email', 'url', 'active_url', 'uuid', 'ulid', 'ip', 'ipv4', 'ipv6', 'mac_address', 'json', 'hex_color',
@@ -281,6 +289,21 @@ class SchemaAnalyzer
 
         $node['type'] = $this->type($hints, $node);
 
+        foreach ($node['rules'] as $rule) {
+            // exclude_without:<parent> gates the children of an optional object: inside that
+            // object the field keeps its own requiredness. Any other exclude / sometimes rule
+            // means the key may be missing.
+            if ($rule === 'sometimes' || (str_starts_with($rule, 'exclude') && $rule !== 'exclude_without:'.$parentPath)) {
+                $optionalKey = true;
+            }
+            if ($rule === 'list') {
+                $node['list'] = true;
+            }
+        }
+        if ($optionalKey) {
+            $node['required'] = false;
+        }
+
         // `in:1,2,3` arrives as strings: give numeric fields numeric enum values.
         if (isset($node['enum']) && in_array($node['type'], ['integer', 'number'], true)
             && array_filter($node['enum'], 'is_numeric') === $node['enum']) {
@@ -351,6 +374,21 @@ class SchemaAnalyzer
             foreach ($node['properties'] as $name => $child) {
                 $node['properties'][$name] = $this->finalize($child);
             }
+
+            // An object that is not marked optional but has a required child is effectively
+            // required (Laravel reports the child as missing). Gated children (exclude_without,
+            // from nullable / sometimes / whenPresent objects) don't count.
+            $optionalMarker = ! empty($node['nullable']) || in_array('sometimes', $node['rules'] ?? [], true);
+            if (empty($node['required']) && ! $optionalMarker && isset($node['rules'])) {
+                foreach ($node['properties'] as $child) {
+                    $gated = array_filter($child['rules'] ?? [], fn ($rule) => is_string($rule) && str_starts_with($rule, 'exclude'));
+                    if (! empty($child['required']) && $gated === []) {
+                        $node['required'] = true;
+
+                        break;
+                    }
+                }
+            }
             foreach ($node['requiredKeys'] ?? [] as $key) {
                 if (isset($node['properties'][$key])) {
                     $node['properties'][$key]['required'] = true;
@@ -361,6 +399,17 @@ class SchemaAnalyzer
         if (isset($node['items'])) {
             $node['type'] = 'array';
             $node['items'] = $this->finalize($node['items']);
+        }
+
+        if (! empty($node['map'])) {
+            $node['type'] = 'object';
+            unset($node['anyArray']);
+        }
+
+        // Laravel's `array` also accepts an associative array (a JSON object): without each(),
+        // children() or `list`, the value may be either.
+        if (($node['type'] ?? null) === 'array' && ! isset($node['items']) && empty($node['list']) && empty($node['map'])) {
+            $node['anyArray'] = true;
         }
 
         $isDate = in_array('date', $node['rules'] ?? [], true)
@@ -376,6 +425,43 @@ class SchemaAnalyzer
         }
 
         return $node;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    protected function describeMeta(array $meta): array
+    {
+        $node = [];
+
+        if (isset($meta['ts'])) {
+            $node['tsHint'] = $meta['ts'];
+        }
+        if (isset($meta['jsonSchema'])) {
+            $node['jsonSchemaHint'] = $meta['jsonSchema'];
+        }
+        if (! empty($meta['map'])) {
+            $node['map'] = true;
+        }
+        if (isset($meta['keys'])) {
+            $node['keys'] = $this->subtree($meta['keys']);
+        }
+        if (isset($meta['oneOf'])) {
+            $node['oneOf'] = array_map(fn (BaseRuleBuilder $alternative) => $this->subtree($alternative), $meta['oneOf']);
+        }
+
+        return $node;
+    }
+
+    /**
+     * The node of a standalone builder (a oneOf alternative, a key rule).
+     *
+     * @return array<string, mixed>
+     */
+    protected function subtree(BaseRuleBuilder $builder): array
+    {
+        return $this->analyze(RuleSchema::create($builder->withAttribute('value')))['properties']['value'] ?? ['type' => null];
     }
 
     protected function ruleObjectFormat(mixed $rule): ?string

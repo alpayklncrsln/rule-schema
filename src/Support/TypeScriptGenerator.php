@@ -37,7 +37,13 @@ class TypeScriptGenerator
      */
     public function type(array $node, int $depth = 0): string
     {
-        if (isset($node['enum']) && $node['enum'] !== []) {
+        if (isset($node['tsHint'])) {
+            $type = (string) $node['tsHint'];
+        } elseif (isset($node['oneOf'])) {
+            $type = implode(' | ', array_unique(array_map(fn (array $alternative) => $this->type($alternative, $depth), $node['oneOf'])));
+        } elseif (! empty($node['map'])) {
+            $type = 'Record<string, '.(isset($node['items']) ? $this->type($node['items'], $depth) : 'unknown').'>';
+        } elseif (isset($node['enum']) && $node['enum'] !== []) {
             $type = implode(' | ', array_map(fn ($value) => is_int($value) || is_float($value) ? (string) $value : $this->quote((string) $value), $node['enum']));
         } else {
             $type = match ($node['type'] ?? null) {
@@ -45,7 +51,11 @@ class TypeScriptGenerator
                 'integer', 'number' => 'number',
                 'boolean' => 'boolean',
                 'file' => 'File',
-                'array' => isset($node['items']) ? $this->arrayOf($this->type($node['items'], $depth)) : 'unknown[]',
+                'array' => match (true) {
+                    isset($node['items']) => $this->arrayOf($this->type($node['items'], $depth)),
+                    ! empty($node['anyArray']) => 'Record<string, unknown> | unknown[]',
+                    default => 'unknown[]',
+                },
                 'object' => $this->objectType($node, $depth),
                 default => 'unknown',
             };

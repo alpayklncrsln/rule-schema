@@ -69,7 +69,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 ## Kurulum
 
 ```bash
-composer require alpayklncrsln/rule-schema
+composer require "alpayklncrsln/rule-schema:^2.5"
 ```
 
 Service provider otomatik olarak bulunur. Yayınlanacak (publish) ya da ayarlanacak bir şey yoktur.
@@ -356,6 +356,62 @@ $rules = RuleSchema::create(
 // ]
 ```
 
+
+### `children()` içinde alan başvuruları
+
+`children()` içinde bir kuraldaki alan adı (`requiredIf('type')`, `same`, `gte`, `requiredWith`, `exclude_if` …)
+**kardeş** alanı gösterir. Ad, nesnenin yoluyla birleştirilir; böylece iç içe bir şema her yerde yeniden kullanılabilir.
+Bir üst nesnedeki alan için `../ad`, kökteki alan için `/ad` yazın.
+
+`nullable()`, `sometimes()` veya `whenPresent()` ile isteğe bağlı işaretlenen bir nesnenin çocukları yalnızca nesne
+gönderildiğinde denetlenir: her çocuk anahtarına `exclude_without:<nesne>` eklenir. Bu işaret yoksa Laravel'in kendi
+davranışı korunur: `required` bir çocuk nesneyi de zorunlu yapar.
+
+```php
+$rules = RuleSchema::create(
+    R::array('choices')->each(R::array()->children([
+        R::string('text')->required(),
+        R::array('requirement')->nullable()->children([
+            R::string('type')->required()->in(['stat', 'flag']),
+            R::numeric('min')->requiredIf('type', ['stat']),   // kardeş
+            R::string('hint')->requiredWith(['../text']),       // bir üst seviye
+            R::string('season')->requiredIf('/mode', ['story']), // kök
+        ]),
+    ])),
+)->getRules();
+
+// [
+//     'choices'                     => ['array'],
+//     'choices.*'                   => ['array'],
+//     'choices.*.text'              => ['string', 'required'],
+//     'choices.*.requirement'       => ['array', 'nullable'],
+//     'choices.*.requirement.type'  => ['exclude_without:choices.*.requirement', 'string', 'required', 'in:stat,flag'],
+//     'choices.*.requirement.min'   => ['exclude_without:choices.*.requirement', 'numeric', 'required_if:choices.*.requirement.type,stat'],
+//     'choices.*.requirement.hint'  => ['exclude_without:choices.*.requirement', 'string', 'required_with:choices.*.text'],
+//     'choices.*.requirement.season' => ['exclude_without:choices.*.requirement', 'string', 'required_if:mode,story'],
+// ]
+```
+
+Laravel, başvurudaki `*` işaretini doğrulanan öğenin sırasıyla değiştirir; yani `min` kendi seçiminin `type` alanına bakar.
+
+### Haritalar, anahtar kuralları ve "biri ya da diğeri"
+
+```php
+RuleSchema::create(
+    // {"dikkat": 40, "odak": 10}: anahtarlar veridir, değerler builder'a uyar
+    R::map('stats', R::numeric()->integer()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/')),
+
+    // düz metin ya da {"tr": "...", "en": "..."} haritası
+    R::oneOf('title', R::string()->max(200), R::map(values: R::string())),
+);
+```
+
+- `R::map()` `each()` gibi doğrular (`stats.*`) ve nesne olarak aktarılır: TypeScript'te `Record<string, number>`,
+  JSON Schema'da `additionalProperties`. `->asMap()` her `R::array()->each(...)` yapısını haritaya çevirir.
+- `->keys(builder)` her anahtarı denetler; `propertyNames` olarak aktarılır.
+- `R::oneOf()` (veya her builder'da, makro içinde de `->oneOf([...])`) seçeneklerden biri geçerse geçer; `anyOf` /
+  `A | B` olarak aktarılır. Mesajlar: `rule-schema::validation.one_of` ve `.keys` (İngilizce ve Türkçe).
+
 ---
 
 ## Çoklu dosya ve görsel
@@ -414,7 +470,7 @@ R::string('identity_number')->required()->custom(
 ```
 
 `rule()` herhangi bir ham Laravel kuralını (metin, kural nesnesi veya closure) olduğu gibi ekler:
-`Rule::make('code')->rule('alpha:ascii')`.
+`Rule::make('code')->rule('alpha:ascii')`. `prependRule()` bir kuralı hepsinin önüne koyar.
 
 ---
 
@@ -708,6 +764,22 @@ class ProfileForm extends Component
 }
 ```
 
+
+**Filament.** `fieldRules()` tek bir alanın kendi kurallarını verir; `asRule()` iç içe bir builder'ın tamamını tek bir
+kural nesnesine çevirir (Filament `rules()` içindeki kapanışları kendi enjeksiyonuyla çağırdığı için nesne olmalıdır):
+
+```php
+TextInput::make('title')->rules(R::string('title')->required()->max(200)->fieldRules());
+
+KeyValue::make('stats')->rules([
+    R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule(),
+]);
+
+Textarea::make('settings')->rules([
+    R::array('settings')->children([R::string('theme')->required()])->asRule('json_decode'),
+]);
+```
+
 ---
 
 ## Çok adımlı formlar
@@ -763,6 +835,12 @@ export interface ProductForm {
 
 Tipler, `required`, `nullable`, uzunluklar, aralıklar, `in` / enum'lar, biçimler (email, uri, uuid, date, …), desenler, dosya türleri, iç içe `children()` / `each()`, etiketler (`title` olarak) ve `confirmed` alanları aktarılır. Karşılığı olmayan kurallar (`exists`, `unique`, `required_if`, …) `withLaravelRules: true` verildiğinde `x-laravel-rules` içinde korunur.
 
+Dışa aktarıcıların çıkaramadığı bir alan (`custom()` kuralı, makro) kendini tanımlayabilir:
+`->typeHint(ts: 'string | Record<string, string>', jsonSchema: ['type' => ['string', 'object']])`. `each()` /
+`children()` olmayan düz bir `array` alanı, Laravel ikisini de kabul ettiği için `Record<string, unknown> | unknown[]`
+(`array` / `object`) olarak aktarılır; liste için `list` kuralını ekleyin. `exclude*` veya `sometimes` kuralı olan
+alanlar isteğe bağlı anahtardır.
+
 Komut satırından:
 
 ```bash
@@ -784,7 +862,7 @@ $data = (new StoreProductRequest)->ruleSchema()->fake(['name' => 'Desk Lamp']); 
 $this->postJson('/api/products', $data)->assertCreated();
 ```
 
-Tiplere, uzunluklara, aralıklara, `in` / enum'lara, biçimlere, `regex`'e, tarihlere (`after`, `before`, `date_format`), dosyalara (`image`, `mimes`, boyut, `dimensions`), iç içe dizilere, `confirmed` ve `same` kurallarına uyar; geçerli T.C. kimlik no, vergi no, IBAN, telefon ve plaka üretir. Veritabanına (`exists`, `unique`) veya ağa (`email:dns`) bağlı değerler garanti edilemez: bunları kendiniz verin. `php artisan rule-schema:fake StoreProductRequest` bir örnek yazdırır.
+Tiplere, uzunluklara (Laravel gibi karakter sayısıyla), aralıklara, `in` / enum'lara, biçimlere, `regex`'e (değerler desenden, her çağrıda farklı üretilir; karşılanamayan bir desen geçersiz veri döndürmek yerine alanın adını veren bir istisna fırlatır), tarihlere (`after`, `before`, `date_format`), dosyalara (`image`, `mimes`, boyut, `dimensions`), iç içe dizilere, `confirmed` ve `same` kurallarına uyar; geçerli T.C. kimlik no, vergi no, IBAN, telefon ve plaka üretir. Veritabanına (`exists`, `unique`) veya ağa (`email:dns`) bağlı değerler garanti edilemez: bunları kendiniz verin. `php artisan rule-schema:fake StoreProductRequest` bir örnek yazdırır.
 
 ---
 
