@@ -2,6 +2,13 @@
 
 All notable changes to `rule-schema` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Methods for the Laravel rules that had none: `exclude()`, `excludeIf()`, `excludeUnless()`, `excludeWith()`, `excludeWithout()`, `filled()`, `inArray()`, `prohibitedIfAccepted()`, `prohibitedIfDeclined()` on every builder, `extensions()` on file builders and `doesntContain()` / `inArrayKeys()` (Laravel 12+) on array builders. `exclude*` rules are always compiled first, so Laravel skips the field's other rules.
+- `rule-schema:convert`, JSON Schema export and fake data understand the new rules.
+
 ## v2.3.0 - 2026-12-19
 
 ### Added

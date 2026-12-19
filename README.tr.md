@@ -279,8 +279,8 @@ public function test_it_rejects_invalid_input(): void
 | `R::string()`   | `string`  | `email`, `url`, `uuid`, `ulid`, `regex`, `alpha*`, `startsWith`, `noHtml`, `passwordSecurity`, `trim`, `lower`… |
 | `R::numeric()`  | `numeric` | `integer`, `decimal`, `digits`, `digitsBetween`, `multipleOf`, `gt/gte/lt/lte`, `castToInt`, `castToFloat`       |
 | `R::date()`     | `date`    | `dateFormat`, `after`, `before`, `afterDateYesterday`, `beforeDateTomorrow`, `dateEquals`, `castToCarbon`        |
-| `R::file()`     | `file`    | `image`, `mimes`, `mimetypes`, `dimensions`, `imageOnly`, `documentOnly`, `audioOnly`, `archiveOnly`             |
-| `R::array()`    | `array`   | `children`, `each`, `requiredArrayKeys`, `distinct`                                                              |
+| `R::file()`     | `file`    | `image`, `mimes`, `extensions`, `mimetypes`, `dimensions`, `imageOnly`, `documentOnly`, `audioOnly`, `archiveOnly` |
+| `R::array()`    | `array`   | `children`, `each`, `requiredArrayKeys`, `distinct`, `doesntContain`, `inArrayKeys`                              |
 
 `min`, `max`, `between` ve `size` hepsinde vardır. Her tipte ortak olan kurallar (`required`, `nullable`, `sometimes`,
 `in`, `confirmed`, `prohibited*`, `required*`, `missing*`, `present*`, …) her yerde kullanılabilir.
@@ -872,7 +872,9 @@ Her kural metodu, gerçekçi bir çağrı ve derlendiği Laravel kuralının bir
 Her metodun son parametresi isteğe bağlı özel mesajdır, örn. `->max(255, 'Çok uzun.')`. Tipe özel builder'ların eklediği tip kuralı (`string`, `numeric`, …) *Ürettiği* sütununda gösterilmez.
 
 <details>
-<summary><b>Her builder'da bulunan kurallar</b> (41)</summary>
+<summary><b>Her builder'da bulunan kurallar</b> (50)</summary>
+
+`exclude*` kuralları, nerede çağrılırsa çağrılsın derlenmiş listenin başına konur: Laravel, bir alanın diğer kurallarını yalnızca onlardan önce gelen exclude kuralı için atlar.
 
 `R::string('f')` üzerinde gösterildi; `R::numeric()`, `R::date()`, `R::file()`, `R::array()` ve `Rule::make()` üzerinde de aynıdır.
 
@@ -913,6 +915,15 @@ Her metodun son parametresi isteğe bağlı özel mesajdır, örn. `->max(255, '
 | `->prohibitedIf('type', ['person'])` | `prohibited_if:type,person` |
 | `->prohibitedUnless('type', ['company'])` | `prohibited_unless:type,company` |
 | `->prohibits(['coupon'])` | `prohibits:coupon` |
+| `->exclude()` | `exclude` |
+| `->excludeIf('type', ['manual'])` | `exclude_if:type,manual` |
+| `->excludeUnless('type', ['online'])` | `exclude_unless:type,online` |
+| `->excludeWith('coupon')` | `exclude_with:coupon` |
+| `->excludeWithout('coupon')` | `exclude_without:coupon` |
+| `->filled()` | `filled` |
+| `->inArray('roles.*')` | `in_array:roles.*` |
+| `->prohibitedIfAccepted(['guest'])` | `prohibited_if_accepted:guest` |
+| `->prohibitedIfDeclined(['terms'])` | `prohibited_if_declined:terms` |
 | `->missing()` | `missing` |
 | `->missingIf('type', 'guest')` | `missing_if:type,guest` |
 | `->missingUnless('type', 'member')` | `missing_unless:type,member` |
@@ -1015,7 +1026,7 @@ Kural nesneleri sınıf adıyla gösterilir: `new Password(...)` Laravel'in `Pas
 </details>
 
 <details>
-<summary><b>`R::file()`</b> (15)</summary>
+<summary><b>`R::file()`</b> (16)</summary>
 
 Dosya boyutları kilobayt cinsindendir.
 
@@ -1027,6 +1038,7 @@ Dosya boyutları kilobayt cinsindendir.
 | `->between(10, 2048)` | `between:10,2048` |
 | `->size(512)` | `size:512` |
 | `->mimes(null, 'pdf', 'docx')` | `mimes:pdf,docx` |
+| `->extensions(['pdf', 'docx'])` | `extensions:pdf,docx` |
 | `->mimetypes(null, 'application/pdf')` | `mimetypes:application/pdf` |
 | `->mimeAndMimetypes(null, FileMime::PDF, FileMime::DOCX)` | `mimes:pdf,docx` `mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
 | `->dimensions('min_width=100,ratio=3/2')` | `dimensions:min_width=100,ratio=3/2` |
@@ -1040,7 +1052,9 @@ Dosya boyutları kilobayt cinsindendir.
 </details>
 
 <details>
-<summary><b>`R::array()`</b> (6)</summary>
+<summary><b>`R::array()`</b> (8)</summary>
+
+`doesntContain()` ve `inArrayKeys()` Laravel 12 veya üstünü gerektirir.
 
 Elemanlar için ayrıca [`children()` / `each()`](#iç-içe-diziler-children-ve-each).
 
@@ -1051,6 +1065,8 @@ Elemanlar için ayrıca [`children()` / `each()`](#iç-içe-diziler-children-ve-
 | `->between(1, 10)` | `between:1,10` |
 | `->size(3)` | `size:3` |
 | `->requiredArrayKeys(['id', 'qty'])` | `required_array_keys:id,qty` |
+| `->doesntContain(['admin'])` | `doesnt_contain:admin` |
+| `->inArrayKeys(['id', 'sku'])` | `in_array_keys:id,sku` |
 | `->distinct()` | `distinct` |
 
 </details>

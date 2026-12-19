@@ -116,6 +116,7 @@ test('fake data passes every rule of the README reference that can be satisfied 
         "exists('users', 'email')", "unique('users', 'email')", "unique('users', 'email', '5')",
         'email(rfcCheck: true, dnsCheck: true)', 'currentPassword()',
         "gt('min_price')", "gte('min_price')", "lt('max_price')", "lte('max_price')", "beforeDate('end_date')",
+        "inArray('roles.*')",
     ];
 
     $failures = [];

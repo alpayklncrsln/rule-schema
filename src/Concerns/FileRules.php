@@ -58,6 +58,15 @@ trait FileRules
         return $this;
     }
 
+    /** The file name must end in one of the extensions. Pair it with mimes(), which checks the content. */
+    public function extensions(array $extensions, ?string $message = null): static
+    {
+        $this->rule['extensions'] = array_map(fn (string $extension) => ltrim($extension, '.'), $extensions);
+        $this->setMessage(__FUNCTION__, $message);
+
+        return $this;
+    }
+
     public function dimensions(string|Dimensions $value, ?string $message = null): static
     {
         $this->rule['dimensions'] = $value;

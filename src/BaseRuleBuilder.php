@@ -440,6 +440,82 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
+    /**
+     * Leave the field out of validated() (and skip its other rules). exclude_* rules are placed
+     * first: Laravel checks them in order, and a rule that fails before them still counts.
+     */
+    public function exclude(bool $check = true, ?string $message = null): static
+    {
+        return $this->excludeRule('exclude', $check, $message);
+    }
+
+    /** Leave the field out when another field has one of the given values. */
+    public function excludeIf(string $field, array $value, ?string $message = null): static
+    {
+        return $this->excludeRule('exclude_if', $field.','.implode(',', $value), $message);
+    }
+
+    /** Leave the field out unless another field has one of the given values. */
+    public function excludeUnless(string $field, array $value, ?string $message = null): static
+    {
+        return $this->excludeRule('exclude_unless', $field.','.implode(',', $value), $message);
+    }
+
+    /** Leave the field out when another field is present. */
+    public function excludeWith(string $field, ?string $message = null): static
+    {
+        return $this->excludeRule('exclude_with', $field, $message);
+    }
+
+    /** Leave the field out when another field is not present. */
+    public function excludeWithout(string $field, ?string $message = null): static
+    {
+        return $this->excludeRule('exclude_without', $field, $message);
+    }
+
+    protected function excludeRule(string $key, bool|string $value, ?string $message): static
+    {
+        unset($this->rule[$key]);
+        $this->rule = [$key => $value] + $this->rule;
+        $this->setMessage($key, $message);
+
+        return $this;
+    }
+
+    /** When the field is present, it must not be empty. */
+    public function filled(bool $check = true, ?string $message = null): static
+    {
+        $this->rule['filled'] = $check;
+        $this->setMessage(__FUNCTION__, $message);
+
+        return $this;
+    }
+
+    /** The value must be one of the values of another array field, e.g. inArray('roles.*'). */
+    public function inArray(string $field, ?string $message = null): static
+    {
+        $this->rule['in_array'] = $field;
+        $this->setMessage('in_array', $message);
+
+        return $this;
+    }
+
+    public function prohibitedIfAccepted(array $fields, ?string $message = null): static
+    {
+        $this->rule['prohibited_if_accepted'] = $fields;
+        $this->setMessage('prohibited_if_accepted', $message);
+
+        return $this;
+    }
+
+    public function prohibitedIfDeclined(array $fields, ?string $message = null): static
+    {
+        $this->rule['prohibited_if_declined'] = $fields;
+        $this->setMessage('prohibited_if_declined', $message);
+
+        return $this;
+    }
+
     public function prohibits(array $fields, ?string $message = null): static
     {
         $this->rule['prohibits'] = $fields;

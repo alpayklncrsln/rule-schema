@@ -237,6 +237,9 @@ class JsonSchemaExporter
         if (! empty($node['contains'])) {
             $schema['allOf'] = array_map(fn ($value) => ['contains' => ['const' => $value]], $node['contains']);
         }
+        if (! empty($node['doesntContain'])) {
+            $schema['not'] = ['contains' => ['enum' => array_values($node['doesntContain'])]];
+        }
         if (isset($node['size'])) {
             $schema['minItems'] = $schema['maxItems'] = (int) $node['size'];
         } else {

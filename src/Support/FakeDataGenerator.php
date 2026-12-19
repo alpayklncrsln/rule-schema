@@ -120,6 +120,10 @@ class FakeDataGenerator
      */
     protected function list(array $node): array
     {
+        if (isset($node['anyKeys']) && ! isset($node['items'])) {
+            return array_fill_keys(array_unique(array_merge($node['requiredKeys'] ?? [], [$node['anyKeys'][0]])), 'value');
+        }
+
         if (isset($node['requiredKeys']) && ! isset($node['items'])) {
             return array_fill_keys($node['requiredKeys'], 'value');
         }

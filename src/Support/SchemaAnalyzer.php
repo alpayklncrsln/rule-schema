@@ -121,8 +121,8 @@ class SchemaAnalyzer
                 'digits', 'digits_between', 'max_digits', 'min_digits' => $hints[] = 'digits',
                 'boolean' => $hints[] = 'boolean',
                 // distinct sits on the items (tags.*), so it says nothing about the field's own type
-                'array', 'required_array_keys', 'contains' => $hints[] = 'array',
-                'file', 'image', 'mimes', 'mimetypes', 'dimensions' => $hints[] = 'file',
+                'array', 'required_array_keys', 'contains', 'doesnt_contain', 'in_array_keys' => $hints[] = 'array',
+                'file', 'image', 'mimes', 'mimetypes', 'dimensions', 'extensions' => $hints[] = 'file',
                 'date', 'date_format', 'date_equals', 'after', 'after_or_equal', 'before', 'before_or_equal' => $hints[] = 'date',
                 'email', 'url', 'active_url', 'uuid', 'ulid', 'ip', 'ipv4', 'ipv6', 'mac_address', 'json', 'hex_color',
                 'timezone', 'alpha', 'alpha_num', 'alpha_dash', 'regex', 'not_regex', 'starts_with', 'ends_with',
@@ -200,6 +200,8 @@ class SchemaAnalyzer
                     break;
                 case 'prohibited_if':
                 case 'prohibited_unless':
+                case 'prohibited_if_accepted':
+                case 'prohibited_if_declined':
                 case 'missing_if':
                 case 'missing_unless':
                 case 'missing_with':
@@ -236,7 +238,8 @@ class SchemaAnalyzer
                     $node['before'] = $parameters;
                     break;
                 case 'mimes':
-                    $node['mimes'] = $list;
+                    // with extensions() too, only extensions allowed by both rules work
+                    $node['mimes'] = isset($node['mimes']) ? (array_values(array_intersect($node['mimes'], $list)) ?: $list) : $list;
                     break;
                 case 'image':
                     $node['image'] = true;
@@ -260,6 +263,18 @@ class SchemaAnalyzer
                     break;
                 case 'contains':
                     $node['contains'] = $list;
+                    break;
+                case 'doesnt_contain':
+                    $node['doesntContain'] = $list;
+                    break;
+                case 'in_array_keys':
+                    $node['anyKeys'] = $list;
+                    break;
+                case 'extensions':
+                    $node['mimes'] = array_values(array_intersect($node['mimes'] ?? $list, $list)) ?: $list;
+                    break;
+                case 'exclude':
+                    $node['prohibited'] = true; // never in validated(): nothing to generate or document
                     break;
             }
         }

@@ -77,8 +77,13 @@ foreach (['README.en.md', 'README.tr.md'] as $readmeFile) {
         $builder = evalReadmeCode("$base->$call");
         $rules = $builder->getRule()['f'] ?? [];
 
-        if ($typeRule !== null && ($rules[0] ?? null) === $typeRule) {
-            array_shift($rules);
+        // The builder's own type rule comes first, after any exclude* rules (which are always compiled first).
+        $leading = 0;
+        while (is_string($rules[$leading] ?? null) && str_starts_with($rules[$leading], 'exclude')) {
+            $leading++;
+        }
+        if ($typeRule !== null && ($rules[$leading] ?? null) === $typeRule) {
+            array_splice($rules, $leading, 1);
         }
 
         expect(array_map(renderCompiledRule(...), $rules))

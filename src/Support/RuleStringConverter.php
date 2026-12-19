@@ -26,6 +26,7 @@ class RuleStringConverter
         'ip' => 'ip', 'ipv4' => 'ipv4', 'ipv6' => 'ipv6', 'mac_address' => 'macAddress', 'uppercase' => 'uppercase',
         'lowercase' => 'lowercase', 'hex_color' => 'hexColor', 'active_url' => 'activeUrl',
         'current_password' => 'currentPassword', 'alpha' => 'alpha', 'alpha_num' => 'alphaNumeric', 'alpha_dash' => 'alphaDash',
+        'exclude' => 'exclude', 'filled' => 'filled',
     ];
 
     /** @var array<string, string> rule name => method taking the whole parameter string */
@@ -34,6 +35,7 @@ class RuleStringConverter
         'date_equals' => 'dateEquals', 'date_format' => 'dateFormat', 'regex' => 'regex', 'not_regex' => 'notRegex',
         'timezone' => 'timezone', 'dimensions' => 'dimensions', 'multiple_of' => 'multipleOf',
         'gt' => 'gt', 'gte' => 'gte', 'lt' => 'lt', 'lte' => 'lte',
+        'exclude_with' => 'excludeWith', 'exclude_without' => 'excludeWithout', 'in_array' => 'inArray',
     ];
 
     /** @var array<string, string> rule name => method taking one integer */
@@ -53,12 +55,15 @@ class RuleStringConverter
         'required_without_all' => 'requiredWithoutAll', 'prohibits' => 'prohibits', 'missing_with' => 'missingWith',
         'present_with' => 'presentWith', 'present_with_all' => 'presentWithAll', 'required_array_keys' => 'requiredArrayKeys',
         'url' => 'url', 'required_if_accepted' => 'requiredIfAccepted', 'required_if_declined' => 'requiredIfDeclined',
+        'prohibited_if_accepted' => 'prohibitedIfAccepted', 'prohibited_if_declined' => 'prohibitedIfDeclined',
+        'doesnt_contain' => 'doesntContain', 'in_array_keys' => 'inArrayKeys', 'extensions' => 'extensions',
     ];
 
     /** @var array<string, string> rule name => method taking a field and a list */
     protected const FIELD_LIST_ARGS = [
         'required_if' => 'requiredIf', 'required_unless' => 'requiredUnless', 'present_if' => 'presentIf',
         'present_unless' => 'presentUnless', 'prohibited_if' => 'prohibitedIf', 'prohibited_unless' => 'prohibitedUnless',
+        'exclude_if' => 'excludeIf', 'exclude_unless' => 'excludeUnless',
     ];
 
     /** @var array<string, string> rule name => method taking a field and a value */

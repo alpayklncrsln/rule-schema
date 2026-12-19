@@ -20,7 +20,7 @@ Rule Schema builds Laravel validation with typed, fluent builders. Every builder
 | `R::array('f')` | `array` | lists and objects, with `children()` / `each()` |
 | `Rule::make('f')` | nothing | untyped fields: `boolean()`, `json()`, `ip()`, `macAddress()` |
 
-Common to all builders: `label('Readable name')`, `required()`, `nullable()`, `sometimes()`, `bail()`, `in([...])`, `notIn([...])`, `same()`, `different()`, `confirmed()`, `accepted()`, `declined()`, `requiredIf('field', [...])`, `requiredUnless()`, `requiredWith([...])`, `requiredWithout([...])`, `prohibited*()`, `present*()`, `missing*()`, `exists('table', 'column')`, `unique('table', 'column')`, `distinct()`, `rule($anyLaravelRule)`, `custom($ruleObjectOrClosure)`.
+Common to all builders: `label('Readable name')`, `excludeIf('type', ['manual'])` / `excludeUnless()` / `excludeWith()` / `excludeWithout()` / `exclude()` (drop the field from `validated()`), `filled()`, `inArray('roles.*')`, `prohibitedIfAccepted([...])`, `required()`, `nullable()`, `sometimes()`, `bail()`, `in([...])`, `notIn([...])`, `same()`, `different()`, `confirmed()`, `accepted()`, `declined()`, `requiredIf('field', [...])`, `requiredUnless()`, `requiredWith([...])`, `requiredWithout([...])`, `prohibited*()`, `present*()`, `missing*()`, `exists('table', 'column')`, `unique('table', 'column')`, `distinct()`, `rule($anyLaravelRule)`, `custom($ruleObjectOrClosure)`.
 
 Typed methods (only on the matching builder):
 

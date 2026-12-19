@@ -278,8 +278,8 @@ public function test_it_rejects_invalid_input(): void
 | `R::string()`   | `string`  | `email`, `url`, `uuid`, `ulid`, `regex`, `alpha*`, `startsWith`, `noHtml`, `passwordSecurity`, `trim`, `lower`… |
 | `R::numeric()`  | `numeric` | `integer`, `decimal`, `digits`, `digitsBetween`, `multipleOf`, `gt/gte/lt/lte`, `castToInt`, `castToFloat`       |
 | `R::date()`     | `date`    | `dateFormat`, `after`, `before`, `afterDateYesterday`, `beforeDateTomorrow`, `dateEquals`, `castToCarbon`        |
-| `R::file()`     | `file`    | `image`, `mimes`, `mimetypes`, `dimensions`, `imageOnly`, `documentOnly`, `audioOnly`, `archiveOnly`             |
-| `R::array()`    | `array`   | `children`, `each`, `requiredArrayKeys`, `distinct`                                                              |
+| `R::file()`     | `file`    | `image`, `mimes`, `extensions`, `mimetypes`, `dimensions`, `imageOnly`, `documentOnly`, `audioOnly`, `archiveOnly` |
+| `R::array()`    | `array`   | `children`, `each`, `requiredArrayKeys`, `distinct`, `doesntContain`, `inArrayKeys`                              |
 
 `min`, `max`, `between` and `size` exist on all of them. Rules shared by every type (`required`, `nullable`,
 `sometimes`, `in`, `confirmed`, `prohibited*`, `required*`, `missing*`, `present*`, …) are available everywhere.
@@ -869,7 +869,9 @@ Every rule method with a realistic call and the exact Laravel rule it compiles t
 The last argument of every method is an optional custom message, e.g. `->max(255, 'Too long.')`. The type rule each typed builder adds (`string`, `numeric`, …) is left out of the *Produces* column.
 
 <details>
-<summary><b>Rules available on every builder</b> (41)</summary>
+<summary><b>Rules available on every builder</b> (50)</summary>
+
+`exclude*` rules are always placed first in the compiled list, wherever you call them: Laravel only skips a field's other rules for an exclude rule that comes before them.
 
 Shown on `R::string('f')`; identical on `R::numeric()`, `R::date()`, `R::file()`, `R::array()` and `Rule::make()`.
 
@@ -910,6 +912,15 @@ Shown on `R::string('f')`; identical on `R::numeric()`, `R::date()`, `R::file()`
 | `->prohibitedIf('type', ['person'])` | `prohibited_if:type,person` |
 | `->prohibitedUnless('type', ['company'])` | `prohibited_unless:type,company` |
 | `->prohibits(['coupon'])` | `prohibits:coupon` |
+| `->exclude()` | `exclude` |
+| `->excludeIf('type', ['manual'])` | `exclude_if:type,manual` |
+| `->excludeUnless('type', ['online'])` | `exclude_unless:type,online` |
+| `->excludeWith('coupon')` | `exclude_with:coupon` |
+| `->excludeWithout('coupon')` | `exclude_without:coupon` |
+| `->filled()` | `filled` |
+| `->inArray('roles.*')` | `in_array:roles.*` |
+| `->prohibitedIfAccepted(['guest'])` | `prohibited_if_accepted:guest` |
+| `->prohibitedIfDeclined(['terms'])` | `prohibited_if_declined:terms` |
 | `->missing()` | `missing` |
 | `->missingIf('type', 'guest')` | `missing_if:type,guest` |
 | `->missingUnless('type', 'member')` | `missing_unless:type,member` |
@@ -1012,7 +1023,7 @@ Rule objects are shown by class name: `new Password(...)` is Laravel's `Password
 </details>
 
 <details>
-<summary><b>`R::file()`</b> (15)</summary>
+<summary><b>`R::file()`</b> (16)</summary>
 
 File sizes are in kilobytes.
 
@@ -1024,6 +1035,7 @@ File sizes are in kilobytes.
 | `->between(10, 2048)` | `between:10,2048` |
 | `->size(512)` | `size:512` |
 | `->mimes(null, 'pdf', 'docx')` | `mimes:pdf,docx` |
+| `->extensions(['pdf', 'docx'])` | `extensions:pdf,docx` |
 | `->mimetypes(null, 'application/pdf')` | `mimetypes:application/pdf` |
 | `->mimeAndMimetypes(null, FileMime::PDF, FileMime::DOCX)` | `mimes:pdf,docx` `mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
 | `->dimensions('min_width=100,ratio=3/2')` | `dimensions:min_width=100,ratio=3/2` |
@@ -1037,7 +1049,9 @@ File sizes are in kilobytes.
 </details>
 
 <details>
-<summary><b>`R::array()`</b> (6)</summary>
+<summary><b>`R::array()`</b> (8)</summary>
+
+`doesntContain()` and `inArrayKeys()` need Laravel 12 or newer.
 
 Plus [`children()` / `each()`](#nested-arrays-children--each) for the items.
 
@@ -1048,6 +1062,8 @@ Plus [`children()` / `each()`](#nested-arrays-children--each) for the items.
 | `->between(1, 10)` | `between:1,10` |
 | `->size(3)` | `size:3` |
 | `->requiredArrayKeys(['id', 'qty'])` | `required_array_keys:id,qty` |
+| `->doesntContain(['admin'])` | `doesnt_contain:admin` |
+| `->inArrayKeys(['id', 'sku'])` | `in_array_keys:id,sku` |
 | `->distinct()` | `distinct` |
 
 </details>
