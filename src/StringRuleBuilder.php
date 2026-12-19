@@ -61,16 +61,16 @@ class StringRuleBuilder extends BaseRuleBuilder
 
     public function doesntStartWith(array $starts, ?string $message = null): self
     {
-        $this->rule['doesnt_starts_with'] = $starts;
-        $this->setMessage('doesnt_starts_with', $message);
+        $this->rule['doesnt_start_with'] = $starts;
+        $this->setMessage('doesnt_start_with', $message);
 
         return $this;
     }
 
     public function doesntEndWith(array $ends, ?string $message = null): self
     {
-        $this->rule['doesnt_ends_with'] = $ends;
-        $this->setMessage('doesnt_ends_with', $message);
+        $this->rule['doesnt_end_with'] = $ends;
+        $this->setMessage('doesnt_end_with', $message);
 
         return $this;
     }
@@ -78,12 +78,17 @@ class StringRuleBuilder extends BaseRuleBuilder
     public function email(bool        $dnsCheck = false, bool $rfcCheck = false, bool $spoofCheck = false, bool $strictCheck = false,
                           bool|string $extra = false, ?string $message = null): self
     {
-        if ($dnsCheck || $rfcCheck || $spoofCheck || $strictCheck || $extra) {
-            $this->rule['email'] = ($dnsCheck ? 'dns' : null) . ($rfcCheck ? 'rfc' : null) . ($spoofCheck ? 'spoof' : null) .
-                ($extra ? ',' . $extra : null) . ($strictCheck ? 'strict' : null);
-        } else {
-            $this->rule['email'] = true;
+        $flags = array_keys(array_filter([
+            'rfc' => $rfcCheck,
+            'strict' => $strictCheck,
+            'dns' => $dnsCheck,
+            'spoof' => $spoofCheck,
+        ]));
+        if (is_string($extra) && $extra !== '') {
+            $flags[] = $extra;
         }
+
+        $this->rule['email'] = $flags === [] ? true : implode(',', $flags);
         $this->setMessage(__FUNCTION__, $message);
 
         return $this;

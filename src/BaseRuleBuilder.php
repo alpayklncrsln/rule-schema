@@ -5,6 +5,7 @@ namespace Alpayklncrsln\RuleSchema;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Traits\Macroable;
 use Illuminate\Validation\Rules\Enum;
@@ -41,7 +42,7 @@ abstract class BaseRuleBuilder
         $this->compiledMessages = null;
 
         if (!is_null($message)) {
-            $this->messages[$ruleName] = $message;
+            $this->messages[Str::snake($ruleName)] = $message;
         }
     }
 

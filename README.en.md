@@ -14,6 +14,15 @@ code layout with full IDE autocomplete support strictly following SOLID principl
 
 ---
 
+## 📋 Requirements
+
+| Package | PHP | Laravel |
+|---------|-----|---------|
+| 2.x | 8.3, 8.4 | 11.x, 12.x, 13.x |
+| 1.x | 8.2+ | 10.x, 11.x, 12.x |
+
+---
+
 ## 🚀 Key Features
 
 - **Type-Safe Chaining (Fluent Builders)**: Dedicated builder classes (`StringRuleBuilder`, `NumericRuleBuilder`, etc.)

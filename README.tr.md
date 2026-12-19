@@ -15,6 +15,15 @@ SOLID prensiplerine uygun, yüksek performanslı ve geliştirici dostu bir nesne
 
 ---
 
+## 📋 Gereksinimler
+
+| Paket | PHP | Laravel |
+|-------|-----|---------|
+| 2.x | 8.3, 8.4 | 11.x, 12.x, 13.x |
+| 1.x | 8.2+ | 10.x, 11.x, 12.x |
+
+---
+
 ## 🚀 Öne Çıkan Özellikler
 
 - **Tip Güvenli Zincirleme (Type-Safe Chaining)**: Metin, sayı, tarih, dosya ve dizi veri tiplerine özel olarak ayrılmış

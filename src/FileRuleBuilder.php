@@ -24,9 +24,10 @@ class FileRuleBuilder extends BaseRuleBuilder
         return $this;
     }
 
-    public function image(): self
+    public function image(bool $check = true, ?string $message = null): self
     {
-        $this->rule['image'] = true;
+        $this->rule['image'] = $check;
+        $this->setMessage(__FUNCTION__, $message);
 
         return $this;
     }
@@ -83,9 +84,8 @@ class FileRuleBuilder extends BaseRuleBuilder
 
     public function mimeAndMimetypes(?string $message = null, MimeEnumInterface ...$mimes): self
     {
-        $this->mimes(...array_map(fn($mime) => $mime->getValue(), $mimes));
-        $this->mimetypes(...array_map(fn($mime) => $mime->type(), $mimes));
-        $this->setMessage(__FUNCTION__, $message);
+        $this->mimes($message, ...array_map(fn ($mime) => $mime->getValue(), $mimes));
+        $this->mimetypes($message, ...array_map(fn ($mime) => $mime->type(), $mimes));
 
         return $this;
     }

@@ -1,7 +1,6 @@
 {
     "name": "alpayklncrsln/rule-schema",
-    "version": "1.3.4",
-    "description": "This is my package rule-schema",
+    "description": "Fluent, type-safe validation rule schemas for Laravel: typed rule builders, nested array validation, sanitizers, model-based rule generation and FormRequest generators.",
     "keywords": [
         "alpayklncrsln",
         "laravel",
@@ -24,19 +23,25 @@
             "role": "Developer"
         }
     ],
+    "support": {
+        "issues": "https://github.com/alpayklncrsln/rule-schema/issues",
+        "source": "https://github.com/alpayklncrsln/rule-schema"
+    },
     "require": {
-        "php": "^8.2|^8.3|^8.4",
-        "illuminate/contracts": "^10.0|^11.0|^12.0|^13.0",
+        "php": "^8.3|^8.4",
+        "illuminate/contracts": "^11.0|^12.0|^13.0",
+        "laravel/serializable-closure": "^1.3|^2.0",
         "spatie/laravel-package-tools": "^1.0"
     },
     "require-dev": {
+        "larastan/larastan": "^2.9||^3.0",
+        "laravel/boost": "^2.10",
         "laravel/pint": "^1.14",
         "nunomaduro/collision": "^8.1.1||^7.10.0",
-        "larastan/larastan": "^2.9||^3.0",
-        "orchestra/testbench": "^11.0.0||^10.0.0||^9.0.0||^8.22.0",
-        "pestphp/pest": "^2.0||^3.0",
-        "pestphp/pest-plugin-arch": "^2.0||^3.0",
-        "pestphp/pest-plugin-laravel": "^2.0||^3.0",
+        "orchestra/testbench": "^11.0||^10.0.0||^9.0.0",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-arch": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0",
         "phpstan/extension-installer": "^1.3||^2.0",
         "phpstan/phpstan-deprecation-rules": "^1.1||^2.0",
         "phpstan/phpstan-phpunit": "^1.3||^2.0"
@@ -67,7 +72,7 @@
         ],
         "analyse": "vendor/bin/phpstan analyse",
         "test": "vendor/bin/pest",
-        "test-coverage": "vendor/bin/pest --coverage",
+        "test-coverage": "vendor/bin/pest --coverage --coverage-html build/coverage",
         "lint": "vendor/bin/pint"
     },
     "config": {

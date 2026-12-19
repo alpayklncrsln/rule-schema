@@ -42,8 +42,7 @@ class DateRuleBuilder extends BaseRuleBuilder
 
     public function dateTime(?string $message = null): self
     {
-        $this->rule['datetime'] = true;
-        $this->setMessage('datetime', $message);
+        $this->date(true, $message);
 
         return $this;
     }

@@ -29,7 +29,7 @@ class Rule extends BaseRuleBuilder
     public function acceptedIf(string $field, string $value, ?string $message = null): self
     {
         $this->rule['accepted_if'] = $field.','.$value;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('accepted_if', $message);
 
         return $this;
     }
@@ -220,8 +220,7 @@ class Rule extends BaseRuleBuilder
 
     public function dateTime(?string $message = null): self
     {
-        $this->rule['datetime'] = true;
-        $this->setMessage('datetime', $message);
+        $this->date(true, $message);
 
         return $this;
     }
@@ -318,16 +317,16 @@ class Rule extends BaseRuleBuilder
 
     public function doesntStartWith(array $starts, ?string $message = null): self
     {
-        $this->rule['doesnt_starts_with'] = $starts;
-        $this->setMessage('doesnt_starts_with', $message);
+        $this->rule['doesnt_start_with'] = $starts;
+        $this->setMessage('doesnt_start_with', $message);
 
         return $this;
     }
 
     public function doesntEndWith(array $ends, ?string $message = null): self
     {
-        $this->rule['doesnt_ends_with'] = $ends;
-        $this->setMessage('doesnt_ends_with', $message);
+        $this->rule['doesnt_end_with'] = $ends;
+        $this->setMessage('doesnt_end_with', $message);
 
         return $this;
     }
@@ -335,12 +334,17 @@ class Rule extends BaseRuleBuilder
     public function email(bool $dnsCheck = false, bool $rfcCheck = false, bool $spoofCheck = false, bool $strictCheck = false,
         bool|string $extra = false, ?string $message = null): self
     {
-        if ($dnsCheck || $rfcCheck || $spoofCheck || $strictCheck || $extra) {
-            $this->rule['email'] = ($dnsCheck ? 'dns' : null).($rfcCheck ? 'rfc' : null).($spoofCheck ? 'spoof' : null).
-                ($extra ? ','.$extra : null).($strictCheck ? 'strict' : null);
-        } else {
-            $this->rule['email'] = true;
+        $flags = array_keys(array_filter([
+            'rfc' => $rfcCheck,
+            'strict' => $strictCheck,
+            'dns' => $dnsCheck,
+            'spoof' => $spoofCheck,
+        ]));
+        if (is_string($extra) && $extra !== '') {
+            $flags[] = $extra;
         }
+
+        $this->rule['email'] = $flags === [] ? true : implode(',', $flags);
         $this->setMessage(__FUNCTION__, $message);
 
         return $this;
@@ -442,9 +446,10 @@ class Rule extends BaseRuleBuilder
         return $this;
     }
 
-    public function image(): self
+    public function image(bool $check = true, ?string $message = null): self
     {
-        $this->rule['image'] = true;
+        $this->rule['image'] = $check;
+        $this->setMessage(__FUNCTION__, $message);
 
         return $this;
     }
@@ -460,7 +465,7 @@ class Rule extends BaseRuleBuilder
     public function activeUrl(bool $check = true, ?string $message = null): self
     {
         $this->rule['active_url'] = $check;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('active_url', $message);
 
         return $this;
     }
@@ -476,7 +481,7 @@ class Rule extends BaseRuleBuilder
     public function notRegex(string $pattern, ?string $message = null): self
     {
         $this->rule['not_regex'] = $pattern;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('not_regex', $message);
 
         return $this;
     }
@@ -532,7 +537,7 @@ class Rule extends BaseRuleBuilder
     public function macAddress(bool $check = true, ?string $message = null): self
     {
         $this->rule['mac_address'] = $check;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('mac_address', $message);
 
         return $this;
     }
@@ -587,9 +592,8 @@ class Rule extends BaseRuleBuilder
 
     public function mimeAndMimetypes(?string $message = null, MimeEnumInterface ...$mimes): self
     {
-        $this->mimes(...array_map(fn ($mime) => $mime->getValue(), $mimes));
-        $this->mimetypes(...array_map(fn ($mime) => $mime->type(), $mimes));
-        $this->setMessage(__FUNCTION__, $message);
+        $this->mimes($message, ...array_map(fn ($mime) => $mime->getValue(), $mimes));
+        $this->mimetypes($message, ...array_map(fn ($mime) => $mime->type(), $mimes));
 
         return $this;
     }
@@ -613,7 +617,7 @@ class Rule extends BaseRuleBuilder
     public function multipleOf(string $value, ?string $message = null): self
     {
         $this->rule['multiple_of'] = $value;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('multiple_of', $message);
 
         return $this;
     }
@@ -629,7 +633,7 @@ class Rule extends BaseRuleBuilder
     public function missingIf(string $field, string $value, ?string $message = null): self
     {
         $this->rule['missing_if'] = $field.','.$value;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('missing_if', $message);
 
         return $this;
     }
@@ -653,7 +657,7 @@ class Rule extends BaseRuleBuilder
     public function notIn(array|NotIn $values, ?string $message = null): self
     {
         $this->rule['not_in'] = $values;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('not_in', $message);
 
         return $this;
     }
@@ -693,7 +697,7 @@ class Rule extends BaseRuleBuilder
     public function presentWithAll(array $value, ?string $message = null): self
     {
         $this->rule['present_with_all'] = $value;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('present_with_all', $message);
 
         return $this;
     }
@@ -789,7 +793,7 @@ class Rule extends BaseRuleBuilder
     public function requiredWithoutAll(array $fields, ?string $message = null): self
     {
         $this->rule['required_without_all'] = $fields;
-        $this->setMessage(__FUNCTION__, $message);
+        $this->setMessage('required_without_all', $message);
 
         return $this;
     }
@@ -837,6 +841,7 @@ class Rule extends BaseRuleBuilder
     public function startsWith(array $value, ?string $message = null): self
     {
         $this->rule['starts_with'] = $value;
+        $this->setMessage('starts_with', $message);
 
         return $this;
     }
@@ -924,6 +929,7 @@ class Rule extends BaseRuleBuilder
         foreach ($this->rule as $key => $value) {
 
             $ruleData[] = match (true) {
+                str_starts_with((string) $key, 'rule.') => $value,
                 is_bool($value) => $value ? $key : null,
                 is_array($value) => "$key:".implode(',', $value),
                 is_string($value) || is_int($value) => "$key:$value",
