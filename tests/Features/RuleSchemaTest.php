@@ -138,7 +138,7 @@ test('bailed', function () {
 
 test('ruleClass', function () {
     $rule = RuleSchema::create()
-        ->ruleClass('mime_type', \Illuminate\Validation\Rule::enum(FileMime::class))
+        ->ruleClass('mime_type', Illuminate\Validation\Rule::enum(FileMime::class))
         ->getRules();
 
     expect($rule)->toBeArray()
@@ -174,7 +174,7 @@ test('validate with custom data failure', function () {
         'age' => 15,
     ];
 
-    expect(fn() => $schema->validate($data))
+    expect(fn () => $schema->validate($data))
         ->toThrow(ValidationException::class);
 });
 

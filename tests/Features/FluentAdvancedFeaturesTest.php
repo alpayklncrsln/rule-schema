@@ -40,7 +40,7 @@ test('fluent database unique and exists modifiers work', function () {
     /** @var Unique $uniqueRule */
     $uniqueRule = $rules['email'][1];
 
-    $compiledString = (string)$uniqueRule;
+    $compiledString = (string) $uniqueRule;
     expect($compiledString)->toContain('unique:users');
     expect($compiledString)->toContain('status');
     expect($compiledString)->toContain('active');
@@ -48,7 +48,8 @@ test('fluent database unique and exists modifiers work', function () {
 });
 
 test('interacts with rule schema trait works', function () {
-    $component = new class {
+    $component = new class
+    {
         use InteractsWithRuleSchema;
 
         public function ruleSchema(): RuleSchema

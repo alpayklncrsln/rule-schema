@@ -14,11 +14,11 @@ abstract class BaseAuthCommand extends Command
 
     public function handle(): int
     {
-        $stubPath = __DIR__ . '/../stubs/rule-schema-custom.stub';
+        $stubPath = __DIR__.'/../stubs/rule-schema-custom.stub';
         $authType = $this->getAuthType();
         $name = str_replace('/', '\\', $authType);
-        $namespace = 'App\\Http\\Requests\\' . Str::beforeLast($name, '\\');
-        $targetPath = base_path('app/Http/Requests/' . str_replace(['\\', '/'], '/', $name) . 'Request.php');
+        $namespace = 'App\\Http\\Requests\\'.Str::beforeLast($name, '\\');
+        $targetPath = base_path('app/Http/Requests/'.str_replace(['\\', '/'], '/', $name).'Request.php');
 
         if (File::exists($targetPath)) {
             $this->error("Request already exists: {$targetPath}");
@@ -26,14 +26,14 @@ abstract class BaseAuthCommand extends Command
             return self::FAILURE;
         }
 
-        if (!File::exists($stubPath)) {
+        if (! File::exists($stubPath)) {
             $this->error("Stub not found: {$stubPath}");
 
             return self::FAILURE;
         }
 
         $rules = $this->getRulesContent();
-        $className = Str::afterLast($name, '\\') . 'Request';
+        $className = Str::afterLast($name, '\\').'Request';
 
         $stubContent = File::get($stubPath);
         $stubContent = str_replace(

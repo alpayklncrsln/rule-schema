@@ -206,5 +206,5 @@ test('builder direct validation works', function () {
     expect($validated)->toBe('test@example.com');
 
     // Throws ValidationException if fails
-    expect(fn() => $emailRule->validate('invalid-email'))->toThrow(ValidationException::class);
+    expect(fn () => $emailRule->validate('invalid-email'))->toThrow(ValidationException::class);
 });

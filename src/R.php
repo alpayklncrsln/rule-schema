@@ -2,6 +2,4 @@
 
 namespace Alpayklncrsln\RuleSchema;
 
-class R extends FluentRule
-{
-}
+class R extends FluentRule {}
