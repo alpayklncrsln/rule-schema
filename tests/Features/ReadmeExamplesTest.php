@@ -12,6 +12,7 @@ use Alpayklncrsln\RuleSchema\Default\MultiStepSchema;
 use Alpayklncrsln\RuleSchema\R;
 use Alpayklncrsln\RuleSchema\Rule;
 use Alpayklncrsln\RuleSchema\RuleSchema;
+use Alpayklncrsln\RuleSchema\RuleSchemaRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Enum;
@@ -349,4 +350,47 @@ test('text shortcuts return a plain list of rules', function () {
     expect(R::text()->getRule()['text'])->toBe(['required', 'string', 'max:16000'])
         ->and(R::text(isRequired: false)->getRule()['text'])->toBe(['nullable', 'string', 'max:16000'])
         ->and(R::longText()->getRule()['long_text'])->toBe(['required', 'string', 'max:65000']);
+});
+
+test('intro, messages, raw rules and classic unique', function () {
+    $schema = RuleSchema::create(
+        R::string('email')->required()->email(rfcCheck: true, dnsCheck: true)->max(255),
+        R::string('name')->required(message: 'Please enter your name.'),
+    );
+
+    expect($schema->getRules()['email'])->toBe(['string', 'required', 'email:rfc,dns', 'max:255'])
+        ->and($schema->getRules()['name'])->toBe(['string', 'required'])
+        ->and($schema->getMessages())->toBe(['name.required' => 'Please enter your name.'])
+        ->and(Rule::make('code')->rule('alpha:ascii')->getRule()['code'])->toBe(['alpha:ascii'])
+        ->and(Rule::make('email')->unique('users', 'email')->getRule()['email'])->toBe(['unique:users,email'])
+        ->and((string) R::string('email')->unique('users', 'email', '5')->getRule()['email'][1])->toBe('unique:users,email,"5",id');
+});
+
+test('form request example schema', function () {
+    $request = new class extends RuleSchemaRequest
+    {
+        public function ruleSchema(): RuleSchema
+        {
+            return RuleSchema::create(
+                R::string('name')->required()->max(50)->trim(),
+                R::string('email')->required()->email(message: 'Email is invalid.')->lower(),
+                R::numeric('age')->nullable()->integer()->min(18)->default(18)->castToInt(),
+                R::array('address')->required()->children([
+                    R::string('city')->required(),
+                    R::string('zip')->required()->regex('/^\d{5}$/'),
+                ]),
+            );
+        }
+    };
+
+    $request->setContainer(app());
+    $request->initialize(['name' => '  Alpay ', 'email' => 'ALPAY@Example.com', 'age' => null, 'address' => ['city' => 'Ankara', 'zip' => '06000']]);
+    $request->validateResolved();
+
+    expect($request->validated())->toBe([
+        'name' => 'Alpay',
+        'email' => 'alpay@example.com',
+        'age' => 18,
+        'address' => ['city' => 'Ankara', 'zip' => '06000'],
+    ]);
 });

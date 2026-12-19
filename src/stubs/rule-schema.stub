@@ -12,7 +12,7 @@ class {{class}} extends RuleSchemaRequest
     public function ruleSchema(): RuleSchema
     {
         return RuleSchema::create([
- {{content}}
+{{content}}
         ]);
     }
 }
