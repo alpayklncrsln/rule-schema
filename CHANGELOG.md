@@ -2,6 +2,13 @@
 
 All notable changes to `rule-schema` will be documented in this file.
 
+## Unreleased
+
+### Changed
+
+- Rule methods shared by `Rule` and the typed builders now live once in traits under `src/Concerns` (`StringRules`, `NumericRules`, `DateRules`, `FileRules`, `ArrayRules`, `SizeRules`); `Rule` shrank from ~940 to ~90 lines. Rule output, messages and method signatures are unchanged (verified method by method against v2.0.0).
+- Fluent methods return `static` instead of `self`, so chained calls keep the concrete builder type for IDE autocompletion and static analysis.
+
 ## v2.0.0 - 2026-12-19
 
 ### Breaking changes

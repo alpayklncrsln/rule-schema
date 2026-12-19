@@ -5,9 +5,10 @@ namespace Alpayklncrsln\RuleSchema;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\In;
@@ -41,7 +42,7 @@ abstract class BaseRuleBuilder
         $this->compiledRules = null;
         $this->compiledMessages = null;
 
-        if (!is_null($message)) {
+        if (! is_null($message)) {
             $this->messages[Str::snake($ruleName)] = $message;
         }
     }
@@ -54,14 +55,14 @@ abstract class BaseRuleBuilder
 
         $messages = [];
         foreach ($this->messages as $key => $value) {
-            $messages[($this->attribute !== '' ? $this->attribute . '.' : '') . $key] = $value;
+            $messages[($this->attribute !== '' ? $this->attribute.'.' : '').$key] = $value;
         }
 
         if ($this instanceof ArrayRuleBuilder) {
             if ($this->eachBuilder) {
                 $eachMessages = $this->eachBuilder->getMessage();
                 foreach ($eachMessages as $subKey => $msg) {
-                    $newKey = ($this->attribute !== '' ? $this->attribute . '.*' : '*') . ($subKey !== '' ? '.' . $subKey : '');
+                    $newKey = ($this->attribute !== '' ? $this->attribute.'.*' : '*').($subKey !== '' ? '.'.$subKey : '');
                     $messages[$newKey] = $msg;
                 }
             }
@@ -69,7 +70,7 @@ abstract class BaseRuleBuilder
                 foreach ($this->childBuilders as $child) {
                     $childMessages = $child->getMessage();
                     foreach ($childMessages as $subKey => $msg) {
-                        $newKey = ($this->attribute !== '' ? $this->attribute . '.' : '') . $subKey;
+                        $newKey = ($this->attribute !== '' ? $this->attribute.'.' : '').$subKey;
                         $messages[$newKey] = $msg;
                     }
                 }
@@ -89,11 +90,11 @@ abstract class BaseRuleBuilder
         return array_key_exists($ruleName, $this->rule);
     }
 
-    public function rule(mixed $rule): self
+    public function rule(mixed $rule): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
-        $this->rule['rule.' . count($this->rule)] = $rule;
+        $this->rule['rule.'.count($this->rule)] = $rule;
 
         return $this;
     }
@@ -109,7 +110,7 @@ abstract class BaseRuleBuilder
             $ruleData[] = match (true) {
                 str_starts_with($key, 'rule.') => $value,
                 is_bool($value) => $value ? $key : null,
-                is_array($value) => "$key:" . implode(',', $value),
+                is_array($value) => "$key:".implode(',', $value),
                 is_string($value) || is_int($value) => "$key:$value",
                 default => $value
             };
@@ -121,7 +122,7 @@ abstract class BaseRuleBuilder
             if ($this->eachBuilder) {
                 $eachRules = $this->eachBuilder->getRule();
                 foreach ($eachRules as $subAttr => $subRules) {
-                    $newKey = ($this->attribute !== '' ? $this->attribute . '.*' : '*') . ($subAttr !== '' ? '.' . $subAttr : '');
+                    $newKey = ($this->attribute !== '' ? $this->attribute.'.*' : '*').($subAttr !== '' ? '.'.$subAttr : '');
                     $rules[$newKey] = $subRules;
                 }
             }
@@ -129,7 +130,7 @@ abstract class BaseRuleBuilder
                 foreach ($this->childBuilders as $child) {
                     $childRules = $child->getRule();
                     foreach ($childRules as $subAttr => $subRules) {
-                        $newKey = ($this->attribute !== '' ? $this->attribute . '.' : '') . $subAttr;
+                        $newKey = ($this->attribute !== '' ? $this->attribute.'.' : '').$subAttr;
                         $rules[$newKey] = $subRules;
                     }
                 }
@@ -140,7 +141,7 @@ abstract class BaseRuleBuilder
     }
 
     // Generic Rules:
-    public function accepted(bool $check = true, ?string $message = null): self
+    public function accepted(bool $check = true, ?string $message = null): static
     {
         $this->rule['accepted'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -148,15 +149,15 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function acceptedIf(string $field, string $value, ?string $message = null): self
+    public function acceptedIf(string $field, string $value, ?string $message = null): static
     {
-        $this->rule['accepted_if'] = $field . ',' . $value;
+        $this->rule['accepted_if'] = $field.','.$value;
         $this->setMessage(__FUNCTION__, $message);
 
         return $this;
     }
 
-    public function bail(bool $check = true, ?string $message = null): self
+    public function bail(bool $check = true, ?string $message = null): static
     {
         $this->rule['bail'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -164,7 +165,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function boolean(bool $check = true, ?string $message = null): self
+    public function boolean(bool $check = true, ?string $message = null): static
     {
         $this->rule['boolean'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -172,7 +173,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function confirmed(bool $check = true, ?string $message = null): self
+    public function confirmed(bool $check = true, ?string $message = null): static
     {
         $this->rule['confirmed'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -180,7 +181,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function different(string $field, ?string $message = null): self
+    public function different(string $field, ?string $message = null): static
     {
         $this->rule['different'] = $field;
         $this->setMessage(__FUNCTION__, $message);
@@ -188,7 +189,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function exists(Model|string|Exists $table, ?string $column = null, ?string $message = null): self
+    public function exists(Model|string|Exists $table, ?string $column = null, ?string $message = null): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -196,14 +197,14 @@ abstract class BaseRuleBuilder
             $this->rule['exists'] = $table;
         } else {
             $tableName = $table instanceof Model ? $table->getTable() : $table;
-            $this->rule['exists'] = \Illuminate\Validation\Rule::exists($tableName, $column ?? $this->attribute);
+            $this->rule['exists'] = Rule::exists($tableName, $column ?? $this->attribute);
         }
         $this->setMessage('exists', $message);
 
         return $this;
     }
 
-    public function unique(Model|string|Unique $table, ?string $column = null, ?string $value = null, ?string $message = null): self
+    public function unique(Model|string|Unique $table, ?string $column = null, ?string $value = null, ?string $message = null): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -211,8 +212,8 @@ abstract class BaseRuleBuilder
             $this->rule['unique'] = $table;
         } else {
             $tableName = $table instanceof Model ? $table->getTable() : $table;
-            $rule = \Illuminate\Validation\Rule::unique($tableName, $column ?? $this->attribute);
-            if (!is_null($value)) {
+            $rule = Rule::unique($tableName, $column ?? $this->attribute);
+            if (! is_null($value)) {
                 $rule->ignore($value);
             }
             $this->rule['unique'] = $rule;
@@ -222,7 +223,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function nullable(bool $check = true, ?string $message = null): self
+    public function nullable(bool $check = true, ?string $message = null): static
     {
         $this->rule['nullable'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -230,7 +231,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function in(array|In $in, ?string $message = null): self
+    public function in(array|In $in, ?string $message = null): static
     {
         $this->rule['in'] = $in;
         $this->setMessage(__FUNCTION__, $message);
@@ -238,7 +239,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function notIn(array|NotIn $values, ?string $message = null): self
+    public function notIn(array|NotIn $values, ?string $message = null): static
     {
         $this->rule['not_in'] = $values;
         $this->setMessage(__FUNCTION__, $message);
@@ -246,7 +247,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function enum(Enum $enum, ?string $message = null): self
+    public function enum(Enum $enum, ?string $message = null): static
     {
         $this->rule['enum'] = $enum;
         $this->setMessage(__FUNCTION__, $message);
@@ -254,15 +255,15 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function inEnum(string $enumClass, ?string $message = null): self
+    public function inEnum(string $enumClass, ?string $message = null): static
     {
         return $this->enum(new Enum($enumClass), $message);
     }
 
-    public function notInEnum(string $enumClass, ?string $message = null): self
+    public function notInEnum(string $enumClass, ?string $message = null): static
     {
         if (method_exists($enumClass, 'cases')) {
-            $values = array_map(fn($case) => $case->value, $enumClass::cases());
+            $values = array_map(fn ($case) => $case->value, $enumClass::cases());
 
             return $this->notIn($values, $message);
         }
@@ -270,7 +271,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function sometimes(bool $check = true, ?string $message = null): self
+    public function sometimes(bool $check = true, ?string $message = null): static
     {
         $this->rule['sometimes'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -278,7 +279,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function custom(mixed ...$rules): self
+    public function custom(mixed ...$rules): static
     {
         foreach ($rules as $rule) {
             $this->rule($rule);
@@ -287,7 +288,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function when(bool $condition, callable $callback, ?callable $defaultCallback = null): self
+    public function when(bool $condition, callable $callback, ?callable $defaultCallback = null): static
     {
         if ($condition) {
             $callback($this);
@@ -298,7 +299,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function missing(bool $check = true, ?string $message = null): self
+    public function missing(bool $check = true, ?string $message = null): static
     {
         $this->rule['missing'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -306,23 +307,23 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function missingIf(string $field, string $value, ?string $message = null): self
+    public function missingIf(string $field, string $value, ?string $message = null): static
     {
-        $this->rule['missing_if'] = $field . ',' . $value;
+        $this->rule['missing_if'] = $field.','.$value;
         $this->setMessage(__FUNCTION__, $message);
 
         return $this;
     }
 
-    public function missingUnless(string $field, string $value, ?string $message = null): self
+    public function missingUnless(string $field, string $value, ?string $message = null): static
     {
-        $this->rule['missing_unless'] = $field . ',' . $value;
+        $this->rule['missing_unless'] = $field.','.$value;
         $this->setMessage('missing_unless', $message);
 
         return $this;
     }
 
-    public function missingWith(array $values, ?string $message = null): self
+    public function missingWith(array $values, ?string $message = null): static
     {
         $this->rule['missing_with'] = $values;
         $this->setMessage('missing_with', $message);
@@ -330,7 +331,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function present(bool $check = true, ?string $message = null): self
+    public function present(bool $check = true, ?string $message = null): static
     {
         $this->rule['present'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -338,23 +339,23 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function presentIf(string $field, array $value, ?string $message = null): self
+    public function presentIf(string $field, array $value, ?string $message = null): static
     {
-        $this->rule['present_if'] = $field . ',' . implode(',', $value);
+        $this->rule['present_if'] = $field.','.implode(',', $value);
         $this->setMessage('present_if', $message);
 
         return $this;
     }
 
-    public function presentUnless(string $field, array $value, ?string $message = null): self
+    public function presentUnless(string $field, array $value, ?string $message = null): static
     {
-        $this->rule['present_unless'] = $field . ',' . implode(',', $value);
+        $this->rule['present_unless'] = $field.','.implode(',', $value);
         $this->setMessage('present_unless', $message);
 
         return $this;
     }
 
-    public function presentWith(array $value, ?string $message = null): self
+    public function presentWith(array $value, ?string $message = null): static
     {
         $this->rule['present_with'] = $value;
         $this->setMessage('present_with', $message);
@@ -362,7 +363,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function presentWithAll(array $value, ?string $message = null): self
+    public function presentWithAll(array $value, ?string $message = null): static
     {
         $this->rule['present_with_all'] = $value;
         $this->setMessage(__FUNCTION__, $message);
@@ -370,7 +371,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function prohibited(bool $check = true, ?string $message = null): self
+    public function prohibited(bool $check = true, ?string $message = null): static
     {
         $this->rule['prohibited'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -378,23 +379,23 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function prohibitedIf(string $field, array $value, ?string $message = null): self
+    public function prohibitedIf(string $field, array $value, ?string $message = null): static
     {
-        $this->rule['prohibited_if'] = $field . ',' . implode(',', $value);
+        $this->rule['prohibited_if'] = $field.','.implode(',', $value);
         $this->setMessage('prohibited_if', $message);
 
         return $this;
     }
 
-    public function prohibitedUnless(string $field, array $value, ?string $message = null): self
+    public function prohibitedUnless(string $field, array $value, ?string $message = null): static
     {
-        $this->rule['prohibited_unless'] = $field . ',' . implode(',', $value);
+        $this->rule['prohibited_unless'] = $field.','.implode(',', $value);
         $this->setMessage('prohibited_unless', $message);
 
         return $this;
     }
 
-    public function prohibits(array $fields, ?string $message = null): self
+    public function prohibits(array $fields, ?string $message = null): static
     {
         $this->rule['prohibits'] = $fields;
         $this->setMessage('prohibits', $message);
@@ -402,7 +403,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function required(bool $check = true, ?string $message = null): self
+    public function required(bool $check = true, ?string $message = null): static
     {
         $this->rule['required'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -410,15 +411,15 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredIf(string $field, array $value, ?string $message = null): self
+    public function requiredIf(string $field, array $value, ?string $message = null): static
     {
-        $this->rule['required_if'] = $field . ',' . implode(',', $value);
+        $this->rule['required_if'] = $field.','.implode(',', $value);
         $this->setMessage('required_if', $message);
 
         return $this;
     }
 
-    public function requiredIfAccepted(array $fields, ?string $message = null): self
+    public function requiredIfAccepted(array $fields, ?string $message = null): static
     {
         $this->rule['required_if_accepted'] = $fields;
         $this->setMessage('required_if_accepted', $message);
@@ -426,7 +427,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredIfDeclined(array $field, ?string $message = null): self
+    public function requiredIfDeclined(array $field, ?string $message = null): static
     {
         $this->rule['required_if_declined'] = $field;
         $this->setMessage('required_if_declined', $message);
@@ -434,7 +435,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredWith(array $fields, ?string $message = null): self
+    public function requiredWith(array $fields, ?string $message = null): static
     {
         $this->rule['required_with'] = $fields;
         $this->setMessage('required_with', $message);
@@ -442,7 +443,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredWithAll(array $fields, ?string $message = null): self
+    public function requiredWithAll(array $fields, ?string $message = null): static
     {
         $this->rule['required_with_all'] = $fields;
         $this->setMessage('required_with_all', $message);
@@ -450,7 +451,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredWithout(array $fields, ?string $message = null): self
+    public function requiredWithout(array $fields, ?string $message = null): static
     {
         $this->rule['required_without'] = $fields;
         $this->setMessage('required_without', $message);
@@ -458,7 +459,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredWithoutAll(array $fields, ?string $message = null): self
+    public function requiredWithoutAll(array $fields, ?string $message = null): static
     {
         $this->rule['required_without_all'] = $fields;
         $this->setMessage(__FUNCTION__, $message);
@@ -466,15 +467,15 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function requiredUnless(string $field, array $value, ?string $message = null): self
+    public function requiredUnless(string $field, array $value, ?string $message = null): static
     {
-        $this->rule['required_unless'] = $field . ',' . implode(',', $value);
+        $this->rule['required_unless'] = $field.','.implode(',', $value);
         $this->setMessage('required_unless', $message);
 
         return $this;
     }
 
-    public function requiredArrayKeys(array $keys, ?string $message = null): self
+    public function requiredArrayKeys(array $keys, ?string $message = null): static
     {
         $this->rule['required_array_keys'] = $keys;
         $this->setMessage('required_array_keys', $message);
@@ -482,7 +483,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function same(string $field, ?string $message = null): self
+    public function same(string $field, ?string $message = null): static
     {
         $this->rule['same'] = $field;
         $this->setMessage(__FUNCTION__, $message);
@@ -490,7 +491,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function declined(bool $check = true, ?string $message = null): self
+    public function declined(bool $check = true, ?string $message = null): static
     {
         $this->rule[__FUNCTION__] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -498,15 +499,15 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function declinedIf(string $field, string $value, ?string $message = null): self
+    public function declinedIf(string $field, string $value, ?string $message = null): static
     {
-        $this->rule['declined_if'] = $field . ',' . $value;
+        $this->rule['declined_if'] = $field.','.$value;
         $this->setMessage('declined_if', $message);
 
         return $this;
     }
 
-    public function distinct(bool|string $check = true, ?string $message = null): self
+    public function distinct(bool|string $check = true, ?string $message = null): static
     {
         $this->rule['distinct'] = $check;
         $this->setMessage(__FUNCTION__, $message);
@@ -514,7 +515,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function distinctIgnoreCase(?string $message = null): self
+    public function distinctIgnoreCase(?string $message = null): static
     {
         $this->distinct('ignore_case');
         $this->setMessage('distinct', $message);
@@ -522,9 +523,9 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function unless(bool $condition, callable $callback, ?callable $defaultCallback = null): self
+    public function unless(bool $condition, callable $callback, ?callable $defaultCallback = null): static
     {
-        return $this->when(!$condition, $callback, $defaultCallback);
+        return $this->when(! $condition, $callback, $defaultCallback);
     }
 
     protected function getDatabaseRule(): ?object
@@ -532,7 +533,7 @@ abstract class BaseRuleBuilder
         return $this->rule['unique'] ?? $this->rule['exists'] ?? null;
     }
 
-    public function where(Closure|string $column, $value = null): self
+    public function where(Closure|string $column, $value = null): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -543,7 +544,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function whereNot(string $column, $value): self
+    public function whereNot(string $column, $value): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -554,7 +555,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function whereNull(string $column): self
+    public function whereNull(string $column): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -565,7 +566,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function whereNotNull(string $column): self
+    public function whereNotNull(string $column): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -576,7 +577,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function onlyTrashed(): self
+    public function onlyTrashed(): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -589,7 +590,7 @@ abstract class BaseRuleBuilder
         return $this;
     }
 
-    public function withoutTrashed(): self
+    public function withoutTrashed(): static
     {
         $this->compiledRules = null;
         $this->compiledMessages = null;
@@ -611,14 +612,14 @@ abstract class BaseRuleBuilder
         if ($this->attribute === '') {
             $newRules = [];
             foreach ($rules as $k => $v) {
-                $newKey = $k === '' ? 'value' : 'value.' . $k;
+                $newKey = $k === '' ? 'value' : 'value.'.$k;
                 $newRules[$newKey] = $v;
             }
             $rules = $newRules;
 
             $newMessages = [];
             foreach ($messages as $k => $v) {
-                $newKey = $k === '' ? 'value' : 'value.' . $k;
+                $newKey = $k === '' ? 'value' : 'value.'.$k;
                 $newMessages[$newKey] = $v;
             }
             $messages = $newMessages;
@@ -646,7 +647,7 @@ abstract class BaseRuleBuilder
 
     public function default(mixed $value): static
     {
-        return $this->sanitize(fn($val) => is_null($val) ? $value : $val);
+        return $this->sanitize(fn ($val) => is_null($val) ? $value : $val);
     }
 
     public function applySanitizers(mixed $value): mixed
@@ -668,14 +669,14 @@ abstract class BaseRuleBuilder
         if ($this instanceof ArrayRuleBuilder) {
             if ($this->eachBuilder) {
                 foreach ($this->eachBuilder->getSanitizers() as $subPath => $sanitizers) {
-                    $newPath = ($this->attribute !== '' ? $this->attribute . '.*' : '*') . ($subPath !== '' ? '.' . $subPath : '');
+                    $newPath = ($this->attribute !== '' ? $this->attribute.'.*' : '*').($subPath !== '' ? '.'.$subPath : '');
                     $allSanitizers[$newPath] = $sanitizers;
                 }
             }
             if ($this->childBuilders) {
                 foreach ($this->childBuilders as $child) {
                     foreach ($child->getSanitizers() as $subPath => $sanitizers) {
-                        $newPath = ($this->attribute !== '' ? $this->attribute . '.' : '') . $subPath;
+                        $newPath = ($this->attribute !== '' ? $this->attribute.'.' : '').$subPath;
                         $allSanitizers[$newPath] = $sanitizers;
                     }
                 }
@@ -782,7 +783,7 @@ abstract class BaseRuleBuilder
         $prepSanitizers = [];
         foreach ($sanitizers as $path => $callbacks) {
             if ($this->attribute === '') {
-                $newPath = $path === '' ? 'value' : 'value.' . $path;
+                $newPath = $path === '' ? 'value' : 'value.'.$path;
                 $prepSanitizers[$newPath] = $callbacks;
             } else {
                 $prepSanitizers[$path] = $callbacks;
@@ -816,6 +817,6 @@ abstract class BaseRuleBuilder
 
     public function fails(mixed $value): bool
     {
-        return !$this->passes($value);
+        return ! $this->passes($value);
     }
 }
