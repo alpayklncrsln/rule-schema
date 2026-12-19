@@ -31,6 +31,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 - [Kurulum](#kurulum)
 - [Hızlı başlangıç](#hızlı-başlangıç)
 - [Form Request ile kullanım](#form-request-ile-kullanım)
+- [Eksiksiz bir örnek](#eksiksiz-bir-örnek)
 - [Tipe özel builder'lar](#tipe-özel-builderlar)
 - [İç içe diziler (`children` ve `each`)](#iç-içe-diziler-children-ve-each)
 - [Çoklu dosya ve görsel](#çoklu-dosya-ve-görsel)
@@ -46,6 +47,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 - [Çok adımlı formlar](#çok-adımlı-formlar)
 - [Model / veritabanı tablosundan kural üretme](#model--veritabanı-tablosundan-kural-üretme)
 - [Artisan komutları](#artisan-komutları)
+- [Kural referansı](#kural-referansı)
 - [1.x'ten yükseltme](#1xten-yükseltme)
 - [Testler](#testler)
 
@@ -162,6 +164,105 @@ Route::post('/signup', function (SignupRequest $request) {
 `validated()`, `safe()` ve `input()` hepsi **temizlenmiş** değerleri döndürür.
 
 `php artisan make:rule-schema SignupRequest` bu sınıfı sizin için oluşturur (bkz. [Artisan komutları](#artisan-komutları)).
+
+---
+
+## Eksiksiz bir örnek
+
+Form Request, controller ve feature test içeren bir ürün API'si. Paket, temiz Laravel 11, 12 ve 13 projelerinde bu kodun aynısıyla test edildi.
+
+**Migration ve model**
+
+```php
+// database/migrations/xxxx_create_products_table.php
+Schema::create('products', function (Blueprint $table) {
+    $table->id();
+    $table->string('name', 120);
+    $table->text('description')->nullable();
+    $table->integer('stock');
+    $table->decimal('price', 8, 2);
+    $table->boolean('active')->default(true);
+    $table->date('released_at')->nullable();
+    $table->timestamps();
+});
+
+// app/Models/Product.php
+class Product extends Model
+{
+    protected $fillable = ['name', 'description', 'stock', 'price', 'active', 'released_at'];
+}
+```
+
+**Form Request**
+
+```php
+// app/Http/Requests/StoreProductRequest.php
+namespace App\Http\Requests;
+
+use Alpayklncrsln\RuleSchema\R;
+use Alpayklncrsln\RuleSchema\Rule;
+use Alpayklncrsln\RuleSchema\RuleSchema;
+use Alpayklncrsln\RuleSchema\RuleSchemaRequest;
+
+class StoreProductRequest extends RuleSchemaRequest
+{
+    public function ruleSchema(): RuleSchema
+    {
+        return RuleSchema::create(
+            R::string('name')->required()->max(120)->trim(),
+            R::string('description')->nullable()->max(5000)->stripTags(),
+            R::numeric('stock')->required()->integer()->min(0)->castToInt(),
+            R::numeric('price')->required()->decimal(0, 2)->min(0)->castToFloat(),
+            Rule::make('active')->nullable()->boolean(),
+            R::date('released_at')->nullable()->dateFormat('Y-m-d'),
+            R::array('tags')->nullable()->max(10)->each(R::string()->max(30)->trim()->lower()),
+        );
+    }
+}
+```
+
+**Controller ve route**
+
+```php
+// app/Http/Controllers/ProductController.php
+class ProductController extends Controller
+{
+    public function store(StoreProductRequest $request)
+    {
+        // validated() kırpılmış / dönüştürülmüş değerleri içerir
+        $product = Product::create($request->safe()->except('tags'));
+
+        return response()->json($product, 201);
+    }
+}
+
+// routes/api.php  (Laravel 11+: önce `php artisan install:api` çalıştırın)
+Route::post('/products', [ProductController::class, 'store']);
+```
+
+**Feature test**
+
+```php
+// tests/Feature/ProductTest.php
+public function test_it_creates_a_product_with_clean_data(): void
+{
+    $this->postJson('/api/products', [
+        'name' => '  Desk Lamp  ',
+        'stock' => '12',
+        'price' => '49.90',
+        'tags' => [' Home ', 'LIGHT'],
+    ])->assertCreated();
+
+    $this->assertDatabaseHas('products', ['name' => 'Desk Lamp', 'stock' => 12]);
+}
+
+public function test_it_rejects_invalid_input(): void
+{
+    $this->postJson('/api/products', ['stock' => -1, 'price' => '9.999'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['name', 'stock', 'price']);
+}
+```
 
 ---
 
@@ -555,6 +656,282 @@ $rules = RuleSchema::model(Product::class)->getRules();
 | `php artisan rule-schema:auth login`            | Yalnızca biri (`login`, `register`, `reset-password`, `update-password`) |
 
 > `--m` ile request adını değil **model** adını verin (`Product`). Modelin kullandığı tablo mevcut olmalıdır.
+
+**Üretilen kod.** Yukarıdaki `products` tablosu için `php artisan make:rule-schema Product --m` şu dosyayı yazar: `app/Http/Requests/ProductRequest.php`
+
+```php
+class ProductRequest extends RuleSchemaRequest
+{
+    public function ruleSchema(): RuleSchema
+    {
+        return RuleSchema::create([
+            Rule::make('name')->required()->string(),          // ->max(120) on MySQL / PostgreSQL
+            Rule::make('description')->nullable()->string(),
+            Rule::make('stock')->required()->integer(),
+            Rule::make('price')->required()->numeric(),
+            Rule::make('active')->required()->boolean(),
+            Rule::make('released_at')->nullable()->date()
+        ]);
+    }
+}
+```
+
+---
+
+## Kural referansı
+
+Her kural metodu, gerçekçi bir çağrı ve derlendiği Laravel kuralının birebir hali. Satırlar koddan üretildi ve **her satır** `tests/Features/ReadmeReferenceTest.php` **tarafından çalıştırılıyor**; bu yüzden tablo paketten kopamaz.
+
+Her metodun son parametresi isteğe bağlı özel mesajdır, örn. `->max(255, 'Çok uzun.')`. Tipe özel builder'ların eklediği tip kuralı (`string`, `numeric`, …) *Ürettiği* sütununda gösterilmez.
+
+<details>
+<summary><b>Her builder'da bulunan kurallar</b> (41)</summary>
+
+`R::string('f')` üzerinde gösterildi; `R::numeric()`, `R::date()`, `R::file()`, `R::array()` ve `Rule::make()` üzerinde de aynıdır.
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->required()` | `required` |
+| `->required(false)` | *(no rule)* |
+| `->nullable()` | `nullable` |
+| `->sometimes()` | `sometimes` |
+| `->bail()` | `bail` |
+| `->accepted()` | `accepted` |
+| `->acceptedIf('terms', 'yes')` | `accepted_if:terms,yes` |
+| `->declined()` | `declined` |
+| `->declinedIf('newsletter', 'no')` | `declined_if:newsletter,no` |
+| `->boolean()` | `boolean` |
+| `->confirmed()` | `confirmed` |
+| `->same('password')` | `same:password` |
+| `->different('old_password')` | `different:old_password` |
+| `->in(['draft', 'published'])` | `in:draft,published` |
+| `->notIn(['admin', 'root'])` | `not_in:admin,root` |
+| `->distinct()` | `distinct` |
+| `->distinctIgnoreCase()` | `distinct:ignore_case` |
+| `->requiredIf('type', ['company'])` | `required_if:type,company` |
+| `->requiredUnless('type', ['person'])` | `required_unless:type,person` |
+| `->requiredWith(['phone'])` | `required_with:phone` |
+| `->requiredWithAll(['street', 'city'])` | `required_with_all:street,city` |
+| `->requiredWithout(['email'])` | `required_without:email` |
+| `->requiredWithoutAll(['email', 'phone'])` | `required_without_all:email,phone` |
+| `->requiredIfAccepted(['terms'])` | `required_if_accepted:terms` |
+| `->requiredIfDeclined(['newsletter'])` | `required_if_declined:newsletter` |
+| `->requiredArrayKeys(['id', 'name'])` | `required_array_keys:id,name` |
+| `->present()` | `present` |
+| `->presentIf('type', ['company'])` | `present_if:type,company` |
+| `->presentUnless('type', ['person'])` | `present_unless:type,person` |
+| `->presentWith(['phone'])` | `present_with:phone` |
+| `->presentWithAll(['street', 'city'])` | `present_with_all:street,city` |
+| `->prohibited()` | `prohibited` |
+| `->prohibitedIf('type', ['person'])` | `prohibited_if:type,person` |
+| `->prohibitedUnless('type', ['company'])` | `prohibited_unless:type,company` |
+| `->prohibits(['coupon'])` | `prohibits:coupon` |
+| `->missing()` | `missing` |
+| `->missingIf('type', 'guest')` | `missing_if:type,guest` |
+| `->missingUnless('type', 'member')` | `missing_unless:type,member` |
+| `->missingWith(['token'])` | `missing_with:token` |
+| `->exists('users', 'email')` | `exists:users,email` |
+| `->unique('users', 'email')` | `unique:users,email,NULL,id` |
+
+</details>
+
+<details>
+<summary><b>`R::string()`</b> (36)</summary>
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->min(3)` | `min:3` |
+| `->max(255)` | `max:255` |
+| `->between(3, 30)` | `between:3,30` |
+| `->size(11)` | `size:11` |
+| `->email()` | `email` |
+| `->email(rfcCheck: true, dnsCheck: true)` | `email:rfc,dns` |
+| `->email(rfcCheck: true, strictCheck: true, spoofCheck: true)` | `email:rfc,strict,spoof` |
+| `->url(['https'])` | `url:https` |
+| `->urlHttp()` | `url:http` |
+| `->urlHttps()` | `url:https` |
+| `->urlHttpAndHttps()` | `url:http,https` |
+| `->activeUrl()` | `active_url` |
+| `->uuid()` | `uuid` |
+| `->ulid()` | `ulid` |
+| `->hexColor()` | `hex_color` |
+| `->timezone()` | `timezone:all` |
+| `->timezone('per_country')` | `timezone:per_country` |
+| `->alpha()` | `alpha` |
+| `->alphaAscii()` | `alpha:ascii` |
+| `->alphaNumeric()` | `alpha_num` |
+| `->alphaNumericAscii()` | `alpha_num:ascii` |
+| `->alphaDash()` | `alpha_dash` |
+| `->alphaDash('ascii')` | `alpha_dash:ascii` |
+| `->alphaDashOrSpace()` | `regex:/^[\pL\pM\pN_-]+(?:\s+[\pL\pM\pN_-]+)*$/u` |
+| `->uppercase()` | `uppercase` |
+| `->lowercase()` | `lowercase` |
+| `->regex('/^TR\d{24}$/')` | `regex:/^TR\d{24}$/` |
+| `->notRegex('/\s/')` | `not_regex:/\s/` |
+| `->noHtml()` | `not_regex:/<[^>]*>/` |
+| `->startsWith(['https://'])` | `starts_with:https://` |
+| `->endsWith(['.com', '.net'])` | `ends_with:.com,.net` |
+| `->doesntStartWith(['admin'])` | `doesnt_start_with:admin` |
+| `->doesntEndWith(['.exe'])` | `doesnt_end_with:.exe` |
+| `->contains(['@'])` | `contains:@` |
+| `->currentPassword()` | `current_password` |
+| `->passwordSecurity(min: 12, mixedCase: true, numbers: true, symbols: true)` | `new Password(...)` |
+
+</details>
+
+<details>
+<summary><b>`R::numeric()`</b> (16)</summary>
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->integer()` | `integer` |
+| `->min(1)` | `min:1` |
+| `->max(100)` | `max:100` |
+| `->between(1, 5)` | `between:1,5` |
+| `->size(10)` | `size:10` |
+| `->decimal(2)` | `decimal:2` |
+| `->decimal(0, 2)` | `decimal:0,2` |
+| `->digits(5)` | `digits:5` |
+| `->digitsBetween(4, 6)` | `digits_between:4,6` |
+| `->minDigits(3)` | `min_digits:3` |
+| `->maxDigits(10)` | `max_digits:10` |
+| `->multipleOf('0.5')` | `multiple_of:0.5` |
+| `->gt('min_price')` | `gt:min_price` |
+| `->gte('min_price')` | `gte:min_price` |
+| `->lt('max_price')` | `lt:max_price` |
+| `->lte('max_price')` | `lte:max_price` |
+
+</details>
+
+<details>
+<summary><b>`R::date()`</b> (10)</summary>
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->dateFormat('Y-m-d H:i')` | `date_format:Y-m-d H:i` |
+| `->dateEquals('today')` | `date_equals:today` |
+| `->after('today')` | `after:today` |
+| `->before('2030-01-01')` | `before:2030-01-01` |
+| `->afterDate('start_date')` | `after:start_date` |
+| `->beforeDate('end_date')` | `before:end_date` |
+| `->afterDateYesterday()` | `after:yesterday` |
+| `->afterDateTomorrow()` | `after:tomorrow` |
+| `->beforeDateYesterday()` | `before:yesterday` |
+| `->beforeDateTomorrow()` | `before:tomorrow` |
+
+</details>
+
+<details>
+<summary><b>`R::file()`</b> (15)</summary>
+
+Dosya boyutları kilobayt cinsindendir.
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->image()` | `image` |
+| `->max(2048)` | `max:2048` |
+| `->min(10)` | `min:10` |
+| `->between(10, 2048)` | `between:10,2048` |
+| `->size(512)` | `size:512` |
+| `->mimes(null, 'pdf', 'docx')` | `mimes:pdf,docx` |
+| `->mimetypes(null, 'application/pdf')` | `mimetypes:application/pdf` |
+| `->mimeAndMimetypes(null, FileMime::PDF, FileMime::DOCX)` | `mimes:pdf,docx` `mimetypes:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
+| `->dimensions('min_width=100,ratio=3/2')` | `dimensions:min_width=100,ratio=3/2` |
+| `->dimensionsImageWidthHeight(800, 600)` | `image` `dimensions:width=800,height=600` |
+| `->dimensionsImageMinWidthMinHeight(200, 200)` | `image` `dimensions:min_width=200,min_height=200` |
+| `->imageOnly()` | `mimes:png,jpg,jpeg,gif,svg,webp,avif,bmp,ico,tiff,apng` |
+| `->documentOnly()` | `mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,rtf` |
+| `->archiveOnly()` | `mimes:zip,tar,gz,rar,7z` |
+| `->audioOnly()` | `mimes:aac,mid,midi,mp3,opus,oga,wav,weba` |
+
+</details>
+
+<details>
+<summary><b>`R::array()`</b> (6)</summary>
+
+Elemanlar için ayrıca [`children()` / `each()`](#iç-içe-diziler-children-ve-each).
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->min(1)` | `min:1` |
+| `->max(10)` | `max:10` |
+| `->between(1, 10)` | `between:1,10` |
+| `->size(3)` | `size:3` |
+| `->requiredArrayKeys(['id', 'qty'])` | `required_array_keys:id,qty` |
+| `->distinct()` | `distinct` |
+
+</details>
+
+<details>
+<summary><b>Yalnızca `Rule::make()`</b> (9)</summary>
+
+Klasik builder yukarıdaki bütün metotlara (tip kuralı eklemeden) ve bunlara sahiptir. `exists()` / `unique()` düz metin üretir.
+
+| Çağrı | Ürettiği |
+|-------|----------|
+| `->json()` | `json` |
+| `->ip()` | `ip` |
+| `->ipv4()` | `ipv4` |
+| `->ipv6()` | `ipv6` |
+| `->macAddress()` | `mac_address` |
+| `->exists('users', 'email')` | `exists:users,email` |
+| `->unique('users', 'email')` | `unique:users,email` |
+| `->unique('users', 'email', '5')` | `unique:users,email,5` |
+| `->rule('alpha:ascii')` | `alpha:ascii` |
+
+</details>
+
+### Alan kısayolları: birebir çıktı
+
+| Çağrı | Alan | Ürettiği |
+|-------|------|----------|
+| `R::name()` | `name` | `required` `string` `max:255` |
+| `R::name('title', unique: 'posts')` | `title` | `required` `string` `max:255` `unique:posts,title` |
+| `R::email()` | `email` | `required` `email` |
+| `R::password()` | `password` | `required` `min:8` `max:255` |
+| `R::registerPassword()` | `password` | `required` `min:8` `max:255` `confirmed` |
+| `R::phoneNumber()` | `phone_number` | `required` `string` `regex:/^(\+?\d{1,3}[- ]?)?\d{10}$/` `min:10` `max:15` |
+| `R::postalCode()` | `postal_code` | `required` `regex:/^\d{5}(-\d{4})?$/` |
+| `R::uuid()` | `uuid` | `required` `string` `uuid` |
+| `R::ulid()` | `ulid` | `ulid` `string` `required` |
+| `R::url()` | `url` | `url:http,https` |
+| `R::image()` | `image` | `image` `max:2048` |
+| `R::text()` | `text` | `required` `string` `max:16000` |
+| `R::longText(isRequired: false)` | `long_text` | `nullable` `string` `max:65000` |
+
+### Hazır şemalar: birebir çıktı
+
+```php
+R::login()->getRules();
+// 'email'    => ['required', 'email', 'max:255', 'exists:users,email'],
+// 'password' => ['required', 'min:8', 'max:255'],
+// 'remember' => ['nullable', 'boolean'],
+
+R::register()->getRules();
+// 'name'     => ['required', 'max:255'],
+// 'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
+// 'password' => ['required', 'min:8', 'max:255', 'confirmed'],
+
+R::resetPassword()->getRules();
+// 'email'    => ['required', 'email', 'max:255', 'exists:users,email'],
+// 'token'    => ['required', 'string'],
+// 'password' => ['required', 'min:8', 'max:255', 'confirmed'],
+
+R::updatePassword()->getRules();
+// 'password' => ['required', 'min:8', 'max:255', 'confirmed'],
+
+R::contact()->getRules();
+// 'name'    => ['required', 'max:255'],
+// 'email'   => ['required', 'email:dns', 'max:255'],
+// 'message' => ['required', 'max:800'],
+// 'isRead'  => ['required', 'boolean', 'accepted'],
+
+R::feedback()->getRules();
+// 'name'    => ['required', 'max:255'],
+// 'email'   => ['required', 'email:dns', 'max:255'],
+// 'message' => ['required', 'max:800'],
+// 'rating'  => ['required', 'numeric', 'between:1,5'],
+```
 
 ---
 

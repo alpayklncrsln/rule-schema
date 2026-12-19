@@ -2,6 +2,16 @@
 
 All notable changes to `rule-schema` will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- `dimensionsImageWidthHeight()` and `dimensionsImageMinWidthMinHeight()` produced `dimensions:width:800,height:600`; Laravel expects `key=value`, so the image size was never checked. They now produce `dimensions:width=800,height=600`.
+
+### Documentation
+
+- README (EN + TR): full rule reference with the exact compiled output of every method, exact output of every shortcut field and ready-made schema, a complete example (migration, Form Request, controller, feature test) and the code `make:rule-schema --m` generates. Every reference row is executed by `tests/Features/ReadmeReferenceTest.php`.
+
 ## v2.1.0 - 2026-12-19
 
 ### Changed
