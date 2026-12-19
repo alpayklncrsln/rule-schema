@@ -47,6 +47,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 - [Çok adımlı formlar](#çok-adımlı-formlar)
 - [Model / veritabanı tablosundan kural üretme](#model--veritabanı-tablosundan-kural-üretme)
 - [Artisan komutları](#artisan-komutları)
+- [AI asistanları (Boost ve MCP)](#ai-asistanları-boost-ve-mcp)
 - [Kural referansı](#kural-referansı)
 - [1.x'ten yükseltme](#1xten-yükseltme)
 - [Testler](#testler)
@@ -675,6 +676,44 @@ class ProductRequest extends RuleSchemaRequest
     }
 }
 ```
+
+---
+
+## AI asistanları (Boost ve MCP)
+
+Rule Schema, AI kod asistanlarının `'required|string'` dizilerine dönmek yerine doğru şema yazması için gereken her şeyle gelir.
+
+**Laravel Boost için kılavuz ve skill.** [Laravel Boost](https://laravel.com/docs/boost) kullanıyorsanız `php artisan boost:install` (veya `boost:update`) çalıştırıp `alpayklncrsln/rule-schema` paketini seçin. Boost paketin kılavuzunu `CLAUDE.md` / `AGENTS.md` dosyasına ekler ve tüm API'yi anlatan `rule-schema-development` skill'ini kurar. İki dosya da `resources/boost` altındadır; içlerindeki her metot ve örnek test paketi tarafından doğrulanır.
+
+**MCP sunucusu.** [`laravel/mcp`](https://github.com/laravel/mcp) kuruluysa (Laravel 12.41+) paket `rule-schema` adında yerel bir MCP sunucusu kaydeder:
+
+```bash
+composer require laravel/mcp
+php artisan mcp:start rule-schema
+```
+
+Asistanınıza ekleyin, örneğin `.mcp.json` içinde:
+
+```json
+{
+    "mcpServers": {
+        "rule-schema": {
+            "command": "php",
+            "args": ["artisan", "mcp:start", "rule-schema"]
+        }
+    }
+}
+```
+
+| Araç | Ne yapar |
+|------|----------|
+| `list-schemas` | `app/Http/Requests` içindeki her `RuleSchemaRequest`'i alanlarıyla ve hazır şemalarla listeler. |
+| `show-rules` | Bir request'in (veya `preset:login` gibi bir hazır şemanın) verilen HTTP metodu için derlendiği Laravel kurallarını ve mesajlarını birebir gösterir. |
+| `validate-data` | Bir JSON verisini HTTP isteği olmadan request'e karşı doğrular; hataları veya temizlenmiş veriyi döndürür. |
+| `convert-rules` | Klasik `'required\|string\|max:255'` kurallarını builder koduna çevirir. Her metodun orijinal kurala geri derlendiği kontrol edilir; çevrilemeyenler `->rule('...')` olarak kalır. |
+| `generate-rules-from-model` | Bir modelin veritabanı sütunlarından taslak şema üretir. Dosya yazmaz. |
+
+Bütün araçlar salt okunurdur. `validate-data`, `exists` / `unique` kurallarını yapılandırılmış veritabanınızda çalıştırır. Sunucuyu kapatmak için config dosyasını yayınlayın (`php artisan vendor:publish --tag=rule-schema-config`) ve `mcp.enabled` değerini `false` yapın.
 
 ---
 

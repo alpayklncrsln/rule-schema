@@ -46,6 +46,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 - [Multi-step forms](#multi-step-forms)
 - [Rules from a model / database table](#rules-from-a-model--database-table)
 - [Artisan commands](#artisan-commands)
+- [AI assistants (Boost & MCP)](#ai-assistants-boost--mcp)
 - [Rule reference](#rule-reference)
 - [Upgrading from 1.x](#upgrading-from-1x)
 - [Testing](#testing)
@@ -672,6 +673,44 @@ class ProductRequest extends RuleSchemaRequest
     }
 }
 ```
+
+---
+
+## AI assistants (Boost & MCP)
+
+Rule Schema ships with everything an AI coding assistant needs to write correct schemas instead of falling back to `'required|string'` arrays.
+
+**Guidelines and skill for Laravel Boost.** If you use [Laravel Boost](https://laravel.com/docs/boost), run `php artisan boost:install` (or `boost:update`) and select `alpayklncrsln/rule-schema`. Boost adds the package guideline to `CLAUDE.md` / `AGENTS.md` and installs the `rule-schema-development` skill with the full API. Both files live in `resources/boost` and every method and sample in them is checked by the test suite.
+
+**MCP server.** With [`laravel/mcp`](https://github.com/laravel/mcp) installed (Laravel 12.41+), the package registers a local MCP server named `rule-schema`:
+
+```bash
+composer require laravel/mcp
+php artisan mcp:start rule-schema
+```
+
+Add it to your assistant, for example in `.mcp.json`:
+
+```json
+{
+    "mcpServers": {
+        "rule-schema": {
+            "command": "php",
+            "args": ["artisan", "mcp:start", "rule-schema"]
+        }
+    }
+}
+```
+
+| Tool | What it does |
+|------|--------------|
+| `list-schemas` | Lists every `RuleSchemaRequest` in `app/Http/Requests` with its fields, plus the presets. |
+| `show-rules` | Shows the exact Laravel rules and messages a request (or `preset:login`, …) compiles to, for a given HTTP method. |
+| `validate-data` | Validates a JSON payload against a request without an HTTP call and returns the errors or the sanitized data. |
+| `convert-rules` | Converts classic `'required\|string\|max:255'` rules to builder code. Each method is checked to compile back to the original rule; anything else stays as `->rule('...')`. |
+| `generate-rules-from-model` | Drafts a schema from a model's database columns. Writes no files. |
+
+All tools are read-only. `validate-data` runs `exists` / `unique` rules against your configured database. To turn the server off, publish the config (`php artisan vendor:publish --tag=rule-schema-config`) and set `mcp.enabled` to `false`.
 
 ---
 

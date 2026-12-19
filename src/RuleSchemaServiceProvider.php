@@ -9,6 +9,9 @@ use Alpayklncrsln\RuleSchema\Commands\AuthRegisterCommand;
 use Alpayklncrsln\RuleSchema\Commands\AuthResetPasswordCommand;
 use Alpayklncrsln\RuleSchema\Commands\AuthUpdatePasswordCommand;
 use Alpayklncrsln\RuleSchema\Commands\RuleSchemaCommand;
+use Alpayklncrsln\RuleSchema\Mcp\RuleSchemaServer;
+use Laravel\Mcp\Facades\Mcp;
+use Laravel\Mcp\Server\Registrar;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -33,5 +36,13 @@ class RuleSchemaServiceProvider extends PackageServiceProvider
                 AuthUpdatePasswordCommand::class,
                 AuthResetPasswordCommand::class,
             ]);
+    }
+
+    public function packageBooted(): void
+    {
+        if (class_exists(Registrar::class) && $this->app->bound(Registrar::class)
+            && config('rule-schema.mcp.enabled', true)) {
+            Mcp::local('rule-schema', RuleSchemaServer::class);
+        }
     }
 }

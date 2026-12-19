@@ -2,9 +2,11 @@
 
 namespace Alpayklncrsln\RuleSchema\Commands;
 
+use Alpayklncrsln\RuleSchema\Support\ModelRuleGenerator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class RuleSchemaCommand extends Command
 {
@@ -42,26 +44,16 @@ class RuleSchemaCommand extends Command
                 return self::FAILURE;
             }
 
-            $model = new $modelClass;
-            $table = $model->getTable();
-            $schema = $model->getConnection()->getSchemaBuilder();
-
-            if (! $schema->hasTable($table)) {
-                $this->error("Table not found: {$table}");
+            try {
+                $lines = (new ModelRuleGenerator)->lines($modelClass);
+            } catch (InvalidArgumentException $e) {
+                $this->error($e->getMessage());
 
                 return self::FAILURE;
             }
 
-            $fillable = $model->getFillable();
-
-            foreach ($schema->getColumns($table) as $column) {
-                $columnName = $column['name'];
-                if (in_array($columnName, ['id', 'created_at', 'updated_at', 'deleted_at'])
-                    || ($fillable !== [] && ! in_array($columnName, $fillable))) {
-                    continue;
-                }
-
-                $rules .= "            {$this->columnRule($column)},\n";
+            foreach ($lines as $line) {
+                $rules .= "            {$line},\n";
             }
         }
 
@@ -77,33 +69,5 @@ class RuleSchemaCommand extends Command
         $this->info("Request class created: {$targetPath}");
 
         return self::SUCCESS;
-    }
-
-    /**
-     * @param  array{name: string, type_name: string, type: string, nullable: bool}  $column
-     */
-    private function columnRule(array $column): string
-    {
-        $name = $column['name'];
-        $typeName = strtolower($column['type_name']);
-        $type = strtolower($column['type']);
-
-        $rule = "Rule::make('{$name}')".($column['nullable'] ? '->nullable()' : '->required()');
-
-        $rule .= match (true) {
-            in_array($typeName, ['bool', 'boolean']) || $type === 'tinyint(1)' => '->boolean()',
-            str_contains($typeName, 'int') => '->integer()',
-            (bool) preg_match('/decimal|numeric|double|float|real|money/', $typeName) => '->numeric()',
-            (bool) preg_match('/char|text|string|uuid/', $typeName) => '->string()'.(preg_match('/\((\d+)\)/', $type, $m) ? "->max({$m[1]})" : ''),
-            (bool) preg_match('/date|time/', $typeName) => '->date()',
-            str_contains($typeName, 'json') => '->array()',
-            default => '',
-        };
-
-        return $rule.match ($name) {
-            'email' => '->email()',
-            'url' => '->url()',
-            default => '',
-        };
     }
 }

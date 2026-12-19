@@ -4,6 +4,13 @@ All notable changes to `rule-schema` will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- **MCP server** for AI assistants (requires `laravel/mcp`, registered as `rule-schema`): `list-schemas`, `show-rules`, `validate-data`, `convert-rules` and `generate-rules-from-model`. All tools are read-only; disable with the `rule-schema.mcp.enabled` config option.
+- **Laravel Boost guideline and skill** in `resources/boost`: `boost:install` adds the package guideline and the `rule-schema-development` skill. Every method and sample they mention is verified by the test suite.
+- `Support\RuleStringConverter` converts classic rule strings to builder code and verifies that the result compiles to the same rules.
+- `Support\ModelRuleGenerator` (shared by `make:rule-schema --m` and the MCP server) and `Support\SchemaInspector`.
+
 ### Fixed
 
 - `dimensionsImageWidthHeight()` and `dimensionsImageMinWidthMinHeight()` produced `dimensions:width:800,height:600`; Laravel expects `key=value`, so the image size was never checked. They now produce `dimensions:width=800,height=600`.
