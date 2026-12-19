@@ -328,9 +328,24 @@ class JsonSchemaExporter
             }
         }
 
+        // exclude_if:deleted,true → the fields are required only while deleted is not true
+        $conditions = [];
+        foreach (SchemaAnalyzer::conditionalGroups($node) as $group) {
+            $members = array_values(array_filter($group['members'], fn (string $name) => ! empty($node['properties'][$name]['baseRequired'])));
+            if ($members === []) {
+                continue;
+            }
+
+            $matches = ['properties' => [$group['field'] => ['enum' => $group['values']]], 'required' => [$group['field']]];
+            $conditions[] = $group['unless']
+                ? ['if' => $matches, 'then' => ['required' => $members]]
+                : ['if' => $matches, 'else' => ['required' => $members]];
+        }
+
         return array_filter([
             'properties' => $properties === [] ? new \stdClass : $properties,
             'required' => $required,
+            'allOf' => $conditions,
         ], fn ($value) => $value !== []);
     }
 

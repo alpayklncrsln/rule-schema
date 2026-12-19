@@ -189,7 +189,7 @@ test('exclude and sometimes fields are optional keys; the optional-object gate i
     );
     $ts = $schema->toTypeScript('T');
 
-    expect($ts)->toContain('season_index?: number;')->toContain('nick?: string;')->toContain('type: string;')
+    expect($ts)->toContain('{ deleted: true } | {')->toContain('season_index: number;')->toContain('nick?: string;')->toContain('type: string;')
         ->and($schema->toJsonSchema()['required'] ?? [])->toBe([])
         ->and($schema->toJsonSchema()['properties']['requirement']['required'])->toBe(['type']);
 });
@@ -297,4 +297,122 @@ test('an unmarked object with a required child exports as required; optional one
 
     expect($schema->toJsonSchema()['required'])->toBe(['plain'])
         ->and($schema->toTypeScript('T'))->toContain('    plain: {')->toContain('present?: {')->toContain('loose?: {');
+});
+
+test('exclude_if exports a discriminated union and an if/else condition', function () {
+    $schema = RuleSchema::create(
+        R::string('device_id')->required(),
+        Rule::make('deleted')->boolean(),
+        R::numeric('season_index')->required()->integer()->excludeIf('deleted', ['true']),
+        R::array('payload')->required()->excludeIf('deleted', ['true']),
+        R::string('note')->excludeIf('deleted', ['true']),
+    );
+
+    expect($schema->toTypeScript('SyncSave'))->toBe(<<<'TS'
+        export type SyncSave = {
+            device_id: string;
+            deleted?: boolean;
+        } & ({ deleted: true } | {
+            season_index: number;
+            payload: Record<string, unknown> | unknown[];
+            note?: string;
+            deleted?: false;
+        });
+
+        TS)
+        ->and($schema->toJsonSchema()['allOf'])->toBe([[
+            'if' => ['properties' => ['deleted' => ['enum' => [true]]], 'required' => ['deleted']],
+            'else' => ['required' => ['season_index', 'payload']],
+        ]]);
+});
+
+test('exclude_unless with an enum sibling exports the complement', function () {
+    $schema = RuleSchema::create(
+        R::string('kind')->required()->in(['stat', 'flag', 'item']),
+        R::numeric('min')->required()->excludeUnless('kind', ['stat']),
+    );
+
+    expect($schema->toTypeScript('T'))->toContain("} & ({ kind: 'flag' | 'item' } | {\n    min: number;\n    kind: 'stat';\n});")
+        ->and($schema->toJsonSchema()['allOf'][0])->toBe([
+            'if' => ['properties' => ['kind' => ['enum' => ['stat']]], 'required' => ['kind']],
+            'then' => ['required' => ['min']],
+        ]);
+});
+
+test('fieldRules() resolves references against the objects around a field', function () {
+    $min = R::numeric('min')->requiredIf('type', ['stat'])->gte('../floor')->requiredWith(['/mode']);
+
+    expect($min->fieldRules(['data.choices.abc', 'data', '']))->toBe(['numeric', 'required_if:data.choices.abc.type,stat', 'gte:data.floor', 'required_with:mode'])
+        ->and($min->fieldRules('order.items.0'))->toBe(['numeric', 'required_if:order.items.0.type,stat', 'gte:order.items.floor', 'required_with:mode'])
+        ->and($min->fieldRules())->toBe(['numeric', 'required_if:type,stat', 'gte:floor', 'required_with:mode']);
+});
+
+test('filamentRules() reads the field position from the component tree, also in a Repeater', function () {
+    $form = new class
+    {
+        public function getStatePath(): string
+        {
+            return 'data';
+        }
+
+        public function getParentComponent(): mixed
+        {
+            return null;
+        }
+    };
+    $repeater = new class($form)
+    {
+        public function __construct(public object $container) {}
+
+        public function getContainer(): object
+        {
+            return $this->container;
+        }
+    };
+    $item = new class($repeater)
+    {
+        public function __construct(public object $parent) {}
+
+        public function getStatePath(): string
+        {
+            return 'data.choices.3f2a';
+        }
+
+        public function getParentComponent(): object
+        {
+            return $this->parent;
+        }
+    };
+    $field = new class($item)
+    {
+        public function __construct(public object $container) {}
+
+        public function getContainer(): object
+        {
+            return $this->container;
+        }
+    };
+
+    $rules = (R::numeric('min')->requiredIf('type', ['stat'])->requiredWith(['../title', '/mode'])->filamentRules())($field);
+
+    expect($rules)->toBe(['numeric', 'required_if:data.choices.3f2a.type,stat', 'required_with:data.title,data.mode'])
+        ->and(Validator::make(['data' => ['choices' => ['3f2a' => ['type' => 'stat']]]], ['data.choices.3f2a.min' => $rules])->errors()->keys())
+        ->toBe(['data.choices.3f2a.min']);
+});
+
+test('fieldMessages() gives custom messages keyed by rule for validationMessages()', function () {
+    expect(R::string('title')->required(message: 'Başlık şart.')->max(5, 'Kısa tut.')->fieldMessages())
+        ->toBe(['required' => 'Başlık şart.', 'max' => 'Kısa tut.']);
+});
+
+test("asRule('key_value') validates Filament KeyValue rows as a map", function () {
+    $rule = R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z]+$/'))->asRule('key_value');
+    $validate = fn (mixed $value) => Validator::make(['data' => ['stats' => $value]], ['data.stats' => [$rule]])->errors()->get('data.stats');
+
+    expect($validate([['key' => 'cesaret', 'value' => 50]]))->toBe([])
+        ->and($validate(['cesaret' => 50]))->toBe([])
+        ->and($validate([['key' => 'Cesaret', 'value' => 'yüz']]))->toBe([
+            'The data.stats field has an invalid key: Cesaret.',
+            'The data.stats.Cesaret field must be a number.',
+        ]);
 });

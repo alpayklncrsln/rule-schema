@@ -763,14 +763,22 @@ class ProfileForm extends Component
 ```
 
 
-**Filament.** `fieldRules()` gives one field's own rules; `asRule()` turns a whole nested builder into one rule object
-(Filament calls closures in `rules()` with its own injection, so it has to be an object):
+**Filament.** `fieldRules()` gives one field's own rules and `fieldMessages()` its custom messages. `filamentRules()`
+resolves field references (`type`, `../title`, `/mode`) from the field's place in the form, also inside a Repeater
+item (`data.choices.{uuid}`). `asRule()` turns a whole nested builder into one rule object (Filament calls closures in
+`rules()` with its own injection, so it has to be an object); `'key_value'` reads KeyValue's `[{key, value}]` rows:
 
 ```php
-TextInput::make('title')->rules(R::string('title')->required()->max(200)->fieldRules());
+$title = R::string('title')->required(message: 'Başlık şart.')->max(200);
+TextInput::make('title')->rules($title->fieldRules())->validationMessages($title->fieldMessages());
+
+Repeater::make('choices')->schema([
+    Select::make('type')->options(['stat' => 'Stat', 'flag' => 'Flag']),
+    TextInput::make('min')->rules(R::numeric('min')->requiredIf('type', ['stat'])->filamentRules()),
+]);
 
 KeyValue::make('stats')->rules([
-    R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule(),
+    R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule('key_value'),
 ]);
 
 Textarea::make('settings')->rules([
@@ -836,7 +844,24 @@ Types, `required`, `nullable`, lengths, ranges, `in` / enums, formats (email, ur
 A field the exporters cannot infer (a `custom()` rule, a macro) can describe itself:
 `->typeHint(ts: 'string | Record<string, string>', jsonSchema: ['type' => ['string', 'object']])`. A plain `array`
 field without `each()` / `children()` exports as `Record<string, unknown> | unknown[]` (`array` / `object`), since
-Laravel accepts both; add the `list` rule for a list. Fields with `exclude*` or `sometimes` rules are optional keys.
+Laravel accepts both; add the `list` rule for a list. Fields with `sometimes` or `exclude*` rules are optional keys.
+Fields left out by `excludeIf()` / `excludeUnless()` on a sibling become a union, and `if` / `else` in JSON Schema:
+
+```php
+RuleSchema::create(
+    R::string('device_id')->required(),
+    Rule::make('deleted')->boolean(),
+    R::numeric('season_index')->required()->integer()->excludeIf('deleted', ['true']),
+)->toTypeScript('SyncSave');
+
+// export type SyncSave = {
+//     device_id: string;
+//     deleted?: boolean;
+// } & ({ deleted: true } | {
+//     season_index: number;
+//     deleted?: false;
+// });
+```
 
 From the command line:
 

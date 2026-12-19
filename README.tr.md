@@ -765,14 +765,23 @@ class ProfileForm extends Component
 ```
 
 
-**Filament.** `fieldRules()` tek bir alanın kendi kurallarını verir; `asRule()` iç içe bir builder'ın tamamını tek bir
-kural nesnesine çevirir (Filament `rules()` içindeki kapanışları kendi enjeksiyonuyla çağırdığı için nesne olmalıdır):
+**Filament.** `fieldRules()` tek bir alanın kendi kurallarını, `fieldMessages()` özel mesajlarını verir.
+`filamentRules()` alan başvurularını (`type`, `../title`, `/mode`) alanın formdaki yerinden çözer; Repeater öğesinde
+(`data.choices.{uuid}`) de çalışır. `asRule()` iç içe bir builder'ın tamamını tek bir kural nesnesine çevirir (Filament
+`rules()` içindeki kapanışları kendi enjeksiyonuyla çağırdığı için nesne olmalıdır); `'key_value'` KeyValue'nun
+`[{key, value}]` satırlarını okur:
 
 ```php
-TextInput::make('title')->rules(R::string('title')->required()->max(200)->fieldRules());
+$title = R::string('title')->required(message: 'Başlık şart.')->max(200);
+TextInput::make('title')->rules($title->fieldRules())->validationMessages($title->fieldMessages());
+
+Repeater::make('choices')->schema([
+    Select::make('type')->options(['stat' => 'Stat', 'flag' => 'Flag']),
+    TextInput::make('min')->rules(R::numeric('min')->requiredIf('type', ['stat'])->filamentRules()),
+]);
 
 KeyValue::make('stats')->rules([
-    R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule(),
+    R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule('key_value'),
 ]);
 
 Textarea::make('settings')->rules([
@@ -839,7 +848,24 @@ Dışa aktarıcıların çıkaramadığı bir alan (`custom()` kuralı, makro) k
 `->typeHint(ts: 'string | Record<string, string>', jsonSchema: ['type' => ['string', 'object']])`. `each()` /
 `children()` olmayan düz bir `array` alanı, Laravel ikisini de kabul ettiği için `Record<string, unknown> | unknown[]`
 (`array` / `object`) olarak aktarılır; liste için `list` kuralını ekleyin. `exclude*` veya `sometimes` kuralı olan
-alanlar isteğe bağlı anahtardır.
+alanlar isteğe bağlı anahtardır. Bir kardeş alana bağlı `excludeIf()` / `excludeUnless()` ile çıkarılan alanlar
+TypeScript'te birleşim tipine, JSON Schema'da `if` / `else` koşuluna dönüşür:
+
+```php
+RuleSchema::create(
+    R::string('device_id')->required(),
+    Rule::make('deleted')->boolean(),
+    R::numeric('season_index')->required()->integer()->excludeIf('deleted', ['true']),
+)->toTypeScript('SyncSave');
+
+// export type SyncSave = {
+//     device_id: string;
+//     deleted?: boolean;
+// } & ({ deleted: true } | {
+//     season_index: number;
+//     deleted?: false;
+// });
+```
 
 Komut satırından:
 

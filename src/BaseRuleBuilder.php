@@ -182,25 +182,104 @@ abstract class BaseRuleBuilder
     /**
      * Only this field's own rules, e.g. for a Filament field's ->rules().
      *
+     * Field references ("type", "../text", "/mode") are resolved against $scopes: the paths of the
+     * objects around the field, innermost first, root last (["data.choices.3f2a", "data", ""]). A
+     * string is the innermost path; "../" then drops one segment. Without scopes they are root names.
+     *
+     * @param  array<int, string>|string|null  $scopes
      * @return array<int, mixed>
      */
-    public function fieldRules(): array
+    public function fieldRules(array|string|null $scopes = null): array
     {
-        return $this->getRule()[$this->attribute] ?? [];
+        if ($scopes === null) {
+            return $this->getRule()[$this->attribute] ?? [];
+        }
+
+        if (is_string($scopes)) {
+            $segments = $scopes === '' ? [] : explode('.', $scopes);
+            $scopes = [];
+            for ($i = count($segments); $i >= 0; $i--) {
+                $scopes[] = implode('.', array_slice($segments, 0, $i));
+            }
+        }
+
+        ['rules' => $rules, 'refs' => $refs] = $this->withAttribute('field')->compileTree();
+        $join = fn (string $scope, string $name) => $scope === '' ? $name : $scope.'.'.$name;
+
+        foreach ($refs as $ref) {
+            $parameter = static::parameter($rules, $ref);
+            $name = static::rootName($parameter);
+            $scope = str_starts_with((string) preg_replace('/^(?:\.\.\/)+/', '', $parameter), '/')
+                ? end($scopes)
+                : ($scopes[min($ref['ups'], count($scopes) - 1)] ?? '');
+            $rules = static::rewriteParameter($rules, $ref, $join((string) $scope, $name));
+        }
+
+        return $rules['field'] ?? [];
+    }
+
+    /**
+     * This field's custom messages keyed by rule name, e.g. for a Filament field's ->validationMessages().
+     *
+     * @return array<string, string>
+     */
+    public function fieldMessages(): array
+    {
+        $messages = [];
+        foreach ($this->getMessage() as $key => $message) {
+            if (str_starts_with($key, $this->attribute.'.') && ! str_contains(substr($key, strlen($this->attribute) + 1), '.')) {
+                $messages[substr($key, strlen($this->attribute) + 1)] = $message;
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * fieldRules() for Filament, with references resolved from the field's place in the form,
+     * also inside a Repeater: ->rules(R::numeric('min')->requiredIf('type', ['stat'])->filamentRules()).
+     * Filament calls the closure with the field component ($component).
+     *
+     * @return Closure(mixed): array<int, mixed>
+     */
+    public function filamentRules(): Closure
+    {
+        return function ($component): array {
+            $scopes = [];
+            $container = is_object($component) && method_exists($component, 'getContainer') ? $component->getContainer() : null;
+
+            while (is_object($container)) {
+                $path = method_exists($container, 'getStatePath') ? (string) $container->getStatePath() : '';
+                if ($scopes === [] || end($scopes) !== $path) {
+                    $scopes[] = $path;
+                }
+
+                $parent = method_exists($container, 'getParentComponent') ? $container->getParentComponent() : null;
+                $container = is_object($parent) && method_exists($parent, 'getContainer') ? $parent->getContainer() : null;
+            }
+
+            return $this->fieldRules($scopes === [] ? null : $scopes);
+        };
     }
 
     /**
      * This builder and everything nested in it as one rule object, e.g. for a Filament
      * KeyValue / Repeater / JSON field: ->rules([R::array()->children([...])->asRule('json_decode')]).
      *
-     * @param  (Closure(mixed): mixed)|string|null  $decode  applied to the raw value first
+     * @param  (Closure(mixed): mixed)|string|null  $decode  applied to the raw value first: a closure, 'json_decode' or 'key_value'
      */
     public function asRule(Closure|string|null $decode = null): Rules\SchemaRule
     {
         if (is_string($decode)) {
-            $decode = $decode === 'json_decode'
-                ? fn (mixed $value) => is_string($value) ? json_decode($value, true) : $value
-                : Closure::fromCallable($decode);
+            $decode = match ($decode) {
+                'json_decode' => fn (mixed $value) => is_string($value) ? json_decode($value, true) : $value,
+                // Filament KeyValue validates its rows: [['key' => 'a', 'value' => 1], ...] → ['a' => 1]
+                'key_value' => fn (mixed $value) => is_array($value) && array_is_list($value) && $value !== []
+                    && array_reduce($value, fn (bool $rows, mixed $row) => $rows && is_array($row) && array_key_exists('key', $row), true)
+                        ? array_column($value, 'value', 'key')
+                        : $value,
+                default => Closure::fromCallable($decode),
+            };
         }
 
         return new Rules\SchemaRule($this, $decode);

@@ -13,9 +13,12 @@ class TypeScriptGenerator
 
     public function interface(string $name, RuleSchema $schema): string
     {
-        $root = $this->analyzer->analyze($schema);
+        $type = $this->objectType($this->analyzer->analyze($schema), 0);
 
-        return "export interface {$name} ".$this->objectType($root, 0)."\n";
+        // exclude_if groups make the root an intersection with unions, which an interface cannot be
+        return SchemaAnalyzer::conditionalGroups($this->analyzer->analyze($schema)) === []
+            ? "export interface {$name} {$type}\n"
+            : "export type {$name} = {$type};\n";
     }
 
     /**
@@ -69,23 +72,107 @@ class TypeScriptGenerator
      */
     protected function objectType(array $node, int $depth): string
     {
+        $groups = SchemaAnalyzer::conditionalGroups($node);
+        $grouped = array_merge([], ...array_column($groups, 'members'));
+
+        $base = $this->properties($node, $depth, array_values(array_diff(array_map('strval', array_keys($node['properties'] ?? [])), $grouped)));
+
+        if ($groups === []) {
+            return $base;
+        }
+
+        $parts = [$base];
+        foreach ($groups as $group) {
+            $parts[] = '('.$this->conditionalBranches($node, $group, $depth).')';
+        }
+
+        return implode(' & ', $parts);
+    }
+
+    /**
+     * exclude_if:deleted,true on season_index → ({ deleted: true } | { season_index: number; deleted?: false })
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array{field: string, values: array<int, mixed>, unless: bool, members: array<int, string>}  $group
+     */
+    protected function conditionalBranches(array $node, array $group, int $depth): string
+    {
+        $field = $this->propertyName($group['field']);
+        $literals = implode(' | ', array_map(fn ($value) => $this->literal($value), $group['values']));
+        $complement = $this->complement($node['properties'][$group['field']], $group['values']);
+        $included = $this->properties($node, $depth, $group['members']);
+        $indent = str_repeat('    ', $depth + 1);
+        $close = str_repeat('    ', $depth).'}';
+        // a missing optional sibling has none of the values
+        $maybe = empty($node['properties'][$group['field']]['required']) ? '?' : '';
+        $append = fn (string $object, string $line) => $object === '{}'
+            ? "{ {$line} }"
+            : rtrim(substr($object, 0, -strlen($close)))."\n{$indent}{$line}\n{$close}";
+
+        if ($group['unless']) {
+            // the fields count only while the sibling has one of the values
+            return ($complement !== null ? "{ {$field}{$maybe}: {$complement} }" : '{}').' | '.$append($included, "{$field}: {$literals};");
+        }
+
+        // the fields are left out while the sibling has one of the values
+        return "{ {$field}: {$literals} } | ".($complement !== null ? $append($included, "{$field}{$maybe}: {$complement};") : $included);
+    }
+
+    /**
+     * The values a field can take besides the given ones, when that can be written as a type.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<int, mixed>  $values
+     */
+    protected function complement(array $node, array $values): ?string
+    {
+        if (($node['type'] ?? null) === 'boolean' && count($values) === 1 && is_bool($values[0])) {
+            return $values[0] ? 'false' : 'true';
+        }
+
+        if (isset($node['enum'])) {
+            $rest = array_values(array_filter($node['enum'], fn ($value) => ! in_array($value, $values, false)));
+
+            return $rest === [] ? null : implode(' | ', array_map(fn ($value) => $this->literal($value), $rest));
+        }
+
+        return null;
+    }
+
+    protected function literal(mixed $value): string
+    {
+        return match (true) {
+            is_bool($value) => $value ? 'true' : 'false',
+            is_int($value), is_float($value) => (string) $value,
+            default => $this->quote((string) $value),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  array<int, string>  $names
+     */
+    protected function properties(array $node, int $depth, array $names): string
+    {
         $indent = str_repeat('    ', $depth + 1);
         $lines = [];
 
         foreach ($node['properties'] ?? [] as $name => $child) {
-            if (! empty($child['prohibited'])) {
+            if (! in_array((string) $name, $names, true) || ! empty($child['prohibited'])) {
                 continue;
             }
+
+            // inside its branch a conditionally excluded field keeps its own requiredness
+            $required = ! empty($child['required']) || (! empty($child['excludeWhen']) && ! empty($child['baseRequired']) && in_array((string) $name, array_merge([], ...array_column(SchemaAnalyzer::conditionalGroups($node), 'members')), true));
 
             if (isset($child['label'])) {
                 $lines[] = $indent.'/** '.str_replace('*/', '* /', (string) $child['label']).' */';
             }
 
-            $key = preg_match('/^[A-Za-z_$][A-Za-z0-9_$]*$/', (string) $name) ? $name : $this->quote((string) $name);
-            $lines[] = $indent.$key.(empty($child['required']) ? '?' : '').': '.$this->type($child, $depth + 1).';';
+            $lines[] = $indent.$this->propertyName((string) $name).($required ? '' : '?').': '.$this->type($child, $depth + 1).';';
 
             if (! empty($child['confirmed'])) {
-                $lines[] = $indent.$this->propertyName(is_string($child['confirmed']) ? $child['confirmed'] : $name.'_confirmation').(empty($child['required']) ? '?' : '').': '.$this->type(array_diff_key($child, ['nullable' => 1]), $depth + 1).';';
+                $lines[] = $indent.$this->propertyName(is_string($child['confirmed']) ? $child['confirmed'] : $name.'_confirmation').($required ? '' : '?').': '.$this->type(array_diff_key($child, ['nullable' => 1]), $depth + 1).';';
             }
         }
 

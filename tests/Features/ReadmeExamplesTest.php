@@ -394,3 +394,68 @@ test('form request example schema', function () {
         'address' => ['city' => 'Ankara', 'zip' => '06000'],
     ]);
 });
+
+/** The `// ...` comment lines of the README code block that contains $marker, without the slashes. */
+function readmeComment(string $file, string $marker): string
+{
+    $readme = str_replace("\r\n", "\n", (string) file_get_contents(__DIR__.'/../../'.$file));
+    preg_match_all('/```php\n(.*?)```/s', $readme, $blocks);
+    $block = collect($blocks[1])->first(fn (string $code) => str_contains($code, $marker));
+    expect($block)->not->toBeNull();
+
+    preg_match_all('/^\/\/ ?(.*)$/m', (string) $block, $lines);
+
+    return implode("\n", $lines[1]);
+}
+
+test('nested references and optional objects: shown rules match', function () {
+    $rules = RuleSchema::create(
+        R::array('choices')->each(R::array()->children([
+            R::string('text')->required(),
+            R::array('requirement')->nullable()->children([
+                R::string('type')->required()->in(['stat', 'flag']),
+                R::numeric('min')->requiredIf('type', ['stat']),
+                R::string('hint')->requiredWith(['../text']),
+                R::string('season')->requiredIf('/mode', ['story']),
+            ]),
+        ])),
+    )->getRules();
+
+    foreach (['README.en.md', 'README.tr.md'] as $file) {
+        $shown = readmeComment($file, "R::string('season')->requiredIf('/mode', ['story'])");
+        expect(eval('return '.preg_replace('/,\s*\]\s*$/', ']', $shown).';'))->toBe($rules);
+    }
+});
+
+test('maps, keys and oneOf example', function () {
+    $schema = RuleSchema::create(
+        R::map('stats', R::numeric()->integer()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/')),
+        R::oneOf('title', R::string()->max(200), R::map(values: R::string())),
+    );
+
+    expect(Validator::make(['stats' => ['dikkat' => 40, 'odak' => 10], 'title' => ['tr' => 'a', 'en' => 'b']], $schema->getRules())->passes())->toBeTrue()
+        ->and($schema->toTypeScript('T'))->toContain('stats?: Record<string, number>;')->toContain('title?: string | Record<string, string>;');
+});
+
+test('exclude_if union example: shown TypeScript matches', function () {
+    $ts = RuleSchema::create(
+        R::string('device_id')->required(),
+        Rule::make('deleted')->boolean(),
+        R::numeric('season_index')->required()->integer()->excludeIf('deleted', ['true']),
+    )->toTypeScript('SyncSave');
+
+    foreach (['README.en.md', 'README.tr.md'] as $file) {
+        expect(readmeComment($file, "->toTypeScript('SyncSave')")."\n")->toBe($ts);
+    }
+});
+
+test('Filament example: field rules, messages, repeater rules and key-value rows', function () {
+    $title = R::string('title')->required(message: 'Başlık şart.')->max(200);
+    $min = R::numeric('min')->requiredIf('type', ['stat']);
+    $stats = R::map('stats', R::numeric()->between(0, 100))->keys(R::string()->regex('/^[a-z_]+$/'))->asRule('key_value');
+
+    expect($title->fieldRules())->toBe(['string', 'required', 'max:200'])
+        ->and($title->fieldMessages())->toBe(['required' => 'Başlık şart.'])
+        ->and($min->fieldRules(['data.choices.3f2a', 'data', '']))->toBe(['numeric', 'required_if:data.choices.3f2a.type,stat'])
+        ->and(Validator::make(['s' => [['key' => 'cesaret', 'value' => 50]]], ['s' => [$stats]])->passes())->toBeTrue();
+});

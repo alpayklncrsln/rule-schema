@@ -17,7 +17,8 @@ All notable changes to `rule-schema` will be documented in this file.
 - `->keys(builder)`: validates every key of an array; exported as `propertyNames`.
 - `R::oneOf()` / `->oneOf([...])`: the value must pass one of several builders; exported as `anyOf` / a union.
 - `->typeHint(ts:, jsonSchema:)` for fields the exporters cannot infer (custom rules, macros).
-- `->fieldRules()` and `->asRule($decode)` for Filament and other places that take one field's rules.
+- Filament: `->fieldRules($scopes)`, `->fieldMessages()`, `->filamentRules()` (references resolved from the field's place, also in a Repeater) and `->asRule($decode)` (`'json_decode'`, `'key_value'` for KeyValue rows).
+- TypeScript / JSON Schema: fields left out by `excludeIf()` / `excludeUnless()` on a sibling export as a discriminated union / `if`-`else`.
 - `->prependRule()` puts a raw rule before all others.
 
 ## v2.4.0 - 2026-12-19

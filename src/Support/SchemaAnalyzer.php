@@ -301,7 +301,16 @@ class SchemaAnalyzer
             }
         }
         if ($optionalKey) {
+            $node['baseRequired'] = $node['required'];
             $node['required'] = false;
+        }
+
+        // exclude_if:other,a,b / exclude_unless:other,a,b → exported as a union / if-then-else
+        foreach ($node['rules'] as $rule) {
+            if (preg_match('/^exclude_(if|unless):([^,]+),(.+)$/', (string) $rule, $m)) {
+                $segments = explode('.', $m[2]);
+                $node['excludeWhen'][] = ['field' => end($segments), 'values' => explode(',', $m[3]), 'unless' => $m[1] === 'unless'];
+            }
         }
 
         // `in:1,2,3` arrives as strings: give numeric fields numeric enum values.
@@ -425,6 +434,44 @@ class SchemaAnalyzer
         }
 
         return $node;
+    }
+
+    /**
+     * Fields of an object that are left out when a sibling has (exclude_if) or lacks
+     * (exclude_unless) certain values, grouped by that condition. The values are typed like
+     * the sibling: booleans for a boolean field, numbers for a numeric one.
+     *
+     * @param  array<string, mixed>  $object
+     * @return array<int, array{field: string, values: array<int, mixed>, unless: bool, members: array<int, string>}>
+     */
+    public static function conditionalGroups(array $object): array
+    {
+        $groups = [];
+
+        foreach ($object['properties'] ?? [] as $name => $child) {
+            if (count($child['excludeWhen'] ?? []) !== 1) {
+                continue;
+            }
+
+            $condition = $child['excludeWhen'][0];
+            $other = $object['properties'][$condition['field']] ?? null;
+            if ($other === null || $condition['field'] === $name) {
+                continue;
+            }
+
+            $values = array_map(fn (string $value) => match ($other['type'] ?? null) {
+                'boolean' => in_array(strtolower($value), ['true', '1'], true),
+                'integer' => is_numeric($value) ? (int) $value : $value,
+                'number' => is_numeric($value) ? (float) $value : $value,
+                default => $value,
+            }, $condition['values']);
+
+            $key = $condition['field'].'|'.($condition['unless'] ? 'u' : 'i').'|'.json_encode($values);
+            $groups[$key] ??= ['field' => $condition['field'], 'values' => array_values(array_unique($values, SORT_REGULAR)), 'unless' => $condition['unless'], 'members' => []];
+            $groups[$key]['members'][] = (string) $name;
+        }
+
+        return array_values($groups);
     }
 
     /**
