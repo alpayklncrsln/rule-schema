@@ -11,3 +11,4 @@ parameters:
     checkModelProperties: true
     ignoreErrors:
         - '#Trait Alpayklncrsln\\RuleSchema\\Traits\\InteractsWithRuleSchema is used zero times and is not analysed\.#'
+        - '#Trait Alpayklncrsln\\RuleSchema\\Testing\\AssertsRuleSchema is used zero times and is not analysed\.#'

@@ -32,6 +32,9 @@ abstract class BaseRuleBuilder
 
     protected array $sanitizers = [];
 
+    /** Human-readable field name used in validation messages (Laravel's `attributes()`). */
+    protected ?string $label = null;
+
     public function __construct(string $attribute = '')
     {
         $this->attribute = $attribute;
@@ -83,6 +86,48 @@ abstract class BaseRuleBuilder
     public function getAttribute(): string
     {
         return $this->attribute;
+    }
+
+    /**
+     * Set the name shown in validation messages: "The :attribute field is required."
+     */
+    public function label(string $label): static
+    {
+        $this->label = $label;
+
+        return $this;
+    }
+
+    public function getLabel(): ?string
+    {
+        return $this->label;
+    }
+
+    /**
+     * Labels keyed by field path, including those of children() and each() builders.
+     *
+     * @return array<string, string>
+     */
+    public function getAttributes(): array
+    {
+        $attributes = $this->label !== null ? [$this->attribute => $this->label] : [];
+
+        if ($this instanceof ArrayRuleBuilder) {
+            if ($this->eachBuilder) {
+                foreach ($this->eachBuilder->getAttributes() as $subKey => $label) {
+                    $attributes[($this->attribute !== '' ? $this->attribute.'.*' : '*').($subKey !== '' ? '.'.$subKey : '')] = $label;
+                }
+            }
+            if ($this->childBuilders) {
+                foreach ($this->childBuilders as $child) {
+                    foreach ($child->getAttributes() as $subKey => $label) {
+                        $attributes[($this->attribute !== '' ? $this->attribute.'.' : '').$subKey] = $label;
+                    }
+                }
+            }
+        }
+
+        return $attributes;
     }
 
     protected function isRuleCheck(string $ruleName): bool
@@ -608,6 +653,7 @@ abstract class BaseRuleBuilder
         $attribute = $this->attribute !== '' ? $this->attribute : 'value';
         $rules = $this->getRule();
         $messages = $this->getMessage();
+        $attributes = $this->getAttributes();
 
         if ($this->attribute === '') {
             $newRules = [];
@@ -623,12 +669,19 @@ abstract class BaseRuleBuilder
                 $newMessages[$newKey] = $v;
             }
             $messages = $newMessages;
+
+            $newAttributes = [];
+            foreach ($attributes as $k => $v) {
+                $newAttributes[$k === '' ? 'value' : 'value.'.$k] = $v;
+            }
+            $attributes = $newAttributes;
         }
 
         return [
             'data' => [$attribute => $value],
             'rules' => $rules,
             'messages' => $messages,
+            'attributes' => $attributes,
             'attribute' => $attribute,
         ];
     }
@@ -736,6 +789,7 @@ abstract class BaseRuleBuilder
             'rule' => $this->rule,
             'messages' => $this->messages,
             'sanitizers' => $serializedSanitizers,
+            'label' => $this->label,
         ];
 
         if ($this instanceof ArrayRuleBuilder) {
@@ -751,6 +805,7 @@ abstract class BaseRuleBuilder
         $this->attribute = $data['attribute'];
         $this->rule = $data['rule'];
         $this->messages = $data['messages'];
+        $this->label = $data['label'] ?? null;
         $this->sanitizers = [];
 
         foreach ($data['sanitizers'] as $sanitizer) {
@@ -774,7 +829,8 @@ abstract class BaseRuleBuilder
         $validator = Validator::make(
             $prep['data'],
             $prep['rules'],
-            $prep['messages']
+            $prep['messages'],
+            $prep['attributes']
         );
 
         $validated = $validator->validate();
@@ -811,7 +867,8 @@ abstract class BaseRuleBuilder
         return Validator::make(
             $prep['data'],
             $prep['rules'],
-            $prep['messages']
+            $prep['messages'],
+            $prep['attributes']
         )->passes();
     }
 

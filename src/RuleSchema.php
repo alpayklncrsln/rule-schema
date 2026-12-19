@@ -21,6 +21,9 @@ class RuleSchema implements RuleSchemaInterface
 
     protected array $messages = [];
 
+    /** @var array<string, string> field path => label shown in validation messages */
+    protected array $attributes = [];
+
     protected bool $isBail = false;
 
     protected array $builders = [];
@@ -47,10 +50,12 @@ class RuleSchema implements RuleSchemaInterface
                         $this->builders[] = $rule;
                         $this->rules = array_merge($this->rules, $rule->getRule());
                         $this->messages = array_merge($this->messages, $rule->getMessage());
+                        $this->attributes = array_merge($this->attributes, $rule->getAttributes());
                     } elseif ($rule instanceof RuleSchema) {
                         $this->builders = array_merge($this->builders, $rule->getBuilders());
                         $this->rules = array_merge($this->rules, $rule->getRules());
                         $this->messages = array_merge($this->messages, $rule->getMessages());
+                        $this->attributes = array_merge($this->attributes, $rule->getAttributes());
                     } else {
                         throw new Exception('Invalid rule type. Must be an instance of '.BaseRuleBuilder::class.' or '.RuleSchema::class.' of them.');
                     }
@@ -89,6 +94,68 @@ class RuleSchema implements RuleSchemaInterface
     public function getMessages(): array
     {
         return $this->messages;
+    }
+
+    /**
+     * Field labels for validation messages, as Laravel's `attributes()` expects them.
+     *
+     * @return array<string, string>
+     */
+    public function getAttributes(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
+     * Export as a JSON Schema (draft 2020-12) document.
+     *
+     * @return array<string, mixed>
+     */
+    public function toJsonSchema(?string $title = null, bool $withLaravelRules = false): array
+    {
+        return (new Support\JsonSchemaExporter(withLaravelRules: $withLaravelRules))->jsonSchema($this, $title);
+    }
+
+    /**
+     * Export as an OpenAPI 3.1 schema object, e.g. for a request body.
+     *
+     * @return array<string, mixed>
+     */
+    public function toOpenApiSchema(?string $title = null, bool $withLaravelRules = false): array
+    {
+        return (new Support\JsonSchemaExporter(withLaravelRules: $withLaravelRules))->openApiSchema($this, $title);
+    }
+
+    /**
+     * A TypeScript interface describing the data this schema accepts.
+     */
+    public function toTypeScript(string $name = 'FormData'): string
+    {
+        return (new Support\TypeScriptGenerator)->interface($name, $this);
+    }
+
+    /**
+     * Data that passes this schema, for tests, seeders and API examples.
+     * Values checked against the database (exists, unique) cannot be guaranteed: override them.
+     *
+     * @param  array<string, mixed>  $overrides  dot-notation paths => values
+     * @return array<string, mixed>
+     */
+    public function fake(array $overrides = []): array
+    {
+        return (new Support\FakeDataGenerator)->generate($this, $overrides);
+    }
+
+    /**
+     * Set or override labels for several fields at once.
+     *
+     * @param  array<string, string>  $labels  field path => label
+     */
+    public function labels(array $labels): self
+    {
+        $this->attributes = array_merge($this->attributes, $labels);
+
+        return $this;
     }
 
     public function when(bool $condition, BaseRuleBuilder|RuleSchema|array ...$rules): self
@@ -170,6 +237,9 @@ class RuleSchema implements RuleSchemaInterface
                             $this->messages[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $message;
                         }
                     }
+                    foreach ($rule->getAttributes() as $key => $label) {
+                        $this->attributes[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $label;
+                    }
                 } elseif ($rule instanceof RuleSchema) {
                     foreach ($rule->getBuilders() as $subBuilder) {
                         $prefixedRule = clone $subBuilder;
@@ -184,6 +254,9 @@ class RuleSchema implements RuleSchemaInterface
                         foreach ($rule->getMessages() as $key => $message) {
                             $this->messages[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $message;
                         }
+                    }
+                    foreach ($rule->getAttributes() as $key => $label) {
+                        $this->attributes[$attribute.($isMultiple ? '.*' : '').'.'.$key] = $label;
                     }
                 } else {
                     throw new Exception('Invalid rule type. Must be an instance of '.BaseRuleBuilder::class.' of them.');
@@ -200,6 +273,8 @@ class RuleSchema implements RuleSchemaInterface
         if (! $this->existsCacheData()) {
             $this->builders[] = $rule;
             $this->rules[$rule->getAttribute()] = $rule->getRule()[$rule->getAttribute()];
+            $this->messages = array_merge($this->messages, $rule->getMessage());
+            $this->attributes = array_merge($this->attributes, $rule->getAttributes());
         }
 
         return $this;
@@ -255,9 +330,9 @@ class RuleSchema implements RuleSchemaInterface
     public function validate(?array $data = null): array
     {
         if (is_null($data)) {
-            $validated = Request::validate($this->getRules(), $this->getMessages());
+            $validated = Request::validate($this->getRules(), $this->getMessages(), $this->getAttributes());
         } else {
-            $validated = Validator::make($data, $this->getRules(), $this->getMessages())->validate();
+            $validated = Validator::make($data, $this->getRules(), $this->getMessages(), $this->getAttributes())->validate();
         }
 
         foreach ($this->builders as $builder) {

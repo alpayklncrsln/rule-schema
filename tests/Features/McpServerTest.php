@@ -2,6 +2,8 @@
 
 use Alpayklncrsln\RuleSchema\Mcp\RuleSchemaServer;
 use Alpayklncrsln\RuleSchema\Mcp\Tools\ConvertRules;
+use Alpayklncrsln\RuleSchema\Mcp\Tools\ExportJsonSchema;
+use Alpayklncrsln\RuleSchema\Mcp\Tools\FakeData;
 use Alpayklncrsln\RuleSchema\Mcp\Tools\GenerateRulesFromModel;
 use Alpayklncrsln\RuleSchema\Mcp\Tools\ListSchemas;
 use Alpayklncrsln\RuleSchema\Mcp\Tools\ShowRules;
@@ -47,14 +49,15 @@ afterEach(function () {
     File::deleteDirectory(app_path('Http/Requests/Shop'));
 });
 
-test('the server is registered as a local MCP server with five read-only tools', function () {
+test('the server is registered as a local MCP server with read-only tools', function () {
     expect(app(Registrar::class)->getLocalServer('rule-schema'))->not->toBeNull();
 
     RuleSchemaServer::tools()->assertRegistered([
         ListSchemas::class, ShowRules::class, ValidateData::class, ConvertRules::class, GenerateRulesFromModel::class,
+        ExportJsonSchema::class, FakeData::class,
     ]);
 
-    foreach ([new ListSchemas, new ShowRules, new ValidateData, new ConvertRules, new GenerateRulesFromModel] as $tool) {
+    foreach ([new ListSchemas, new ShowRules, new ValidateData, new ConvertRules, new GenerateRulesFromModel, new ExportJsonSchema, new FakeData] as $tool) {
         expect($tool->toArray()['annotations']['readOnlyHint'] ?? null)->toBeTrue();
     }
 });
@@ -161,4 +164,26 @@ test('generate-rules-from-model drafts rules from the table', function () {
 
     RuleSchemaServer::tool(GenerateRulesFromModel::class, ['model' => 'Nope'])
         ->assertHasErrors(['Model not found: App\\Models\\Nope']);
+});
+
+test('export-json-schema returns JSON Schema, OpenAPI and TypeScript', function () {
+    RuleSchemaServer::tool(ExportJsonSchema::class, ['target' => 'McpProductRequest'])
+        ->assertOk()
+        ->assertSee(['json-schema.org/draft/2020-12', '"maxLength":120', '"required":["name","stock"]']);
+
+    RuleSchemaServer::tool(ExportJsonSchema::class, ['target' => 'McpProductRequest', 'format' => 'openapi'])
+        ->assertOk()
+        ->assertDontSee('json-schema.org');
+
+    RuleSchemaServer::tool(ExportJsonSchema::class, ['target' => 'McpProductRequest', 'format' => 'typescript'])
+        ->assertOk()
+        ->assertSee(['export interface McpProductRequest', 'name: string;', 'stock: number;']);
+});
+
+test('fake-data returns data that passes the request', function () {
+    RuleSchemaServer::tool(FakeData::class, ['target' => 'McpProductRequest'])
+        ->assertOk()
+        ->assertSee(['"name":', '"stock":']);
+
+    RuleSchemaServer::tool(FakeData::class, ['target' => 'Nope'])->assertHasErrors();
 });

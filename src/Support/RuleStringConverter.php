@@ -71,14 +71,19 @@ class RuleStringConverter
 
     /**
      * @param  array<string, string|array<int, mixed>>  $rules
+     * @param  array<string, string>  $labels  field => label, from a FormRequest's attributes()
      * @return array{code: string, fields: array<string, array{code: string, exact: bool, raw: array<int, string>}>}
      */
-    public function convert(array $rules): array
+    public function convert(array $rules, array $labels = []): array
     {
         $fields = [];
 
         foreach ($rules as $field => $definition) {
             $fields[$field] = $this->convertField((string) $field, $definition);
+
+            if (isset($labels[$field])) {
+                $fields[$field]['code'] .= "\n    ->label(".var_export($labels[$field], true).')';
+            }
         }
 
         $body = implode(",\n", array_map(

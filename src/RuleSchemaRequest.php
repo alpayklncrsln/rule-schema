@@ -21,6 +21,17 @@ class RuleSchemaRequest extends FormRequest implements HasRuleSchema
         return $this->ruleSchema()->getMessages();
     }
 
+    /**
+     * Field labels from the schema's label() calls. No return type on purpose: Laravel's
+     * FormRequest::attributes() has none, and subclasses that override it untyped must keep working.
+     *
+     * @return array<string, string>
+     */
+    public function attributes()
+    {
+        return $this->ruleSchema()->getAttributes();
+    }
+
     public function ruleSchema(): RuleSchema
     {
         return RuleSchema::create();

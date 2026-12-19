@@ -20,11 +20,11 @@ Rule Schema builds Laravel validation with typed, fluent builders. Every builder
 | `R::array('f')` | `array` | lists and objects, with `children()` / `each()` |
 | `Rule::make('f')` | nothing | untyped fields: `boolean()`, `json()`, `ip()`, `macAddress()` |
 
-Common to all builders: `required()`, `nullable()`, `sometimes()`, `bail()`, `in([...])`, `notIn([...])`, `same()`, `different()`, `confirmed()`, `accepted()`, `declined()`, `requiredIf('field', [...])`, `requiredUnless()`, `requiredWith([...])`, `requiredWithout([...])`, `prohibited*()`, `present*()`, `missing*()`, `exists('table', 'column')`, `unique('table', 'column')`, `distinct()`, `rule($anyLaravelRule)`, `custom($ruleObjectOrClosure)`.
+Common to all builders: `label('Readable name')`, `required()`, `nullable()`, `sometimes()`, `bail()`, `in([...])`, `notIn([...])`, `same()`, `different()`, `confirmed()`, `accepted()`, `declined()`, `requiredIf('field', [...])`, `requiredUnless()`, `requiredWith([...])`, `requiredWithout([...])`, `prohibited*()`, `present*()`, `missing*()`, `exists('table', 'column')`, `unique('table', 'column')`, `distinct()`, `rule($anyLaravelRule)`, `custom($ruleObjectOrClosure)`.
 
 Typed methods (only on the matching builder):
 
-- String: `min()`, `max()` (defaults 1 / 255), `between()`, `size()`, `email(dnsCheck: true, rfcCheck: true)`, `url([...])`, `urlHttps()`, `activeUrl()`, `uuid()`, `ulid()`, `hexColor()`, `timezone()`, `alpha()`, `alphaNumeric()`, `alphaDash()`, `alphaDashOrSpace()`, `uppercase()`, `lowercase()`, `regex()`, `notRegex()`, `noHtml()`, `startsWith([...])`, `endsWith([...])`, `doesntStartWith([...])`, `doesntEndWith([...])`, `contains([...])`, `currentPassword()`, `passwordSecurity(min: 12, mixedCase: true, numbers: true, symbols: true, uncompromised: true)`.
+- String: `min()`, `max()` (defaults 1 / 255), `turkishIdentityNumber()`, `turkishTaxNumber()`, `iban('TR')`, `turkishPhone(mobileOnly: true)`, `turkishLicensePlate()`, `between()`, `size()`, `email(dnsCheck: true, rfcCheck: true)`, `url([...])`, `urlHttps()`, `activeUrl()`, `uuid()`, `ulid()`, `hexColor()`, `timezone()`, `alpha()`, `alphaNumeric()`, `alphaDash()`, `alphaDashOrSpace()`, `uppercase()`, `lowercase()`, `regex()`, `notRegex()`, `noHtml()`, `startsWith([...])`, `endsWith([...])`, `doesntStartWith([...])`, `doesntEndWith([...])`, `contains([...])`, `currentPassword()`, `passwordSecurity(min: 12, mixedCase: true, numbers: true, symbols: true, uncompromised: true)`.
 - Numeric: `integer()`, `min()`, `max()`, `between()`, `size()`, `decimal(0, 2)`, `digits()`, `digitsBetween()`, `minDigits()`, `maxDigits()`, `multipleOf()`, `gt('field')`, `gte()`, `lt()`, `lte()`.
 - Date: `dateFormat('Y-m-d')`, `dateEquals()`, `after('today')`, `before()`, `afterDate('field')`, `beforeDate()`, `afterDateTomorrow()`, `beforeDateYesterday()`.
 - File: `image()`, `max(2048)`, `mimes(null, 'pdf', 'docx')`, `mimetypes(null, 'application/pdf')`, `mimeAndMimetypes(null, FileMime::PDF)`, `dimensions('min_width=100')`, `dimensionsImageWidthHeight(800, 600)`, `dimensionsImageMinWidthMinHeight(200, 200)`, `imageOnly()`, `documentOnly()`, `archiveOnly()`, `audioOnly()`.
@@ -95,6 +95,29 @@ Also: `patchSchema()`, `deleteSchema()`, `matchSchema(['put', 'patch'], ...)`, `
 
 Sanitizers run after validation passes, in the order written: `trim()`, `lower()`, `upper()`, `stripTags()`, `slug()`, `castToInt()`, `castToFloat()`, `castToCarbon()`, `default($value)`, `sanitize(fn ($value) => ...)`. They also run inside `each()` and `children()`.
 
+## Labels
+
+`->label('Ürün adı')` names a field in validation messages (Laravel's `attributes()`); nested labels get their full path (`address.city`, `items.*.qty`). `$schema->labels([...])` sets several at once. Form Requests and Livewire pick them up automatically.
+
+## Testing schemas
+
+```php
+// tests/Pest.php
+\Alpayklncrsln\RuleSchema\Testing\PestExpectations::register();
+
+expect(StoreProductRequest::class)
+    ->toPassValidation(['name' => 'Lamp', 'stock' => 1, 'price' => 9.9])
+    ->toFailValidation(['stock' => -1], ['name', 'stock'])
+    ->toFailValidation([], ['name' => 'The name field is required.'])
+    ->toHaveRules(['name' => ['string', 'required', 'max:120']]);
+```
+
+PHPUnit: `use Alpayklncrsln\RuleSchema\Testing\AssertsRuleSchema;` gives `assertSchemaPasses()`, `assertSchemaFails()` and `assertSchemaRules()`. Targets can be a `RuleSchema`, a builder, a `RuleSchemaRequest` class or `preset:<name>`; pass `method: 'PUT'` for method-specific rules. `$schema->fake($overrides)` returns valid input (override `exists` / `unique` values).
+
+## Export
+
+`$schema->toJsonSchema()`, `$schema->toOpenApiSchema()` and `$schema->toTypeScript('ProductForm')`; commands `rule-schema:export` and `rule-schema:typescript`. Use them instead of writing API docs or frontend form types by hand.
+
 ## Validation without a request
 
 ```php
@@ -104,7 +127,7 @@ RuleSchema::create(R::numeric('qty')->required()->integer()->castToInt())->valid
 
 ## Converting classic rules
 
-Call the `convert-rules` MCP tool with the old `rules()` array. It returns builder code that is verified to compile to the same rules; rules it cannot express exactly stay as `->rule('...')`. Never drop a rule while converting.
+Run `php artisan rule-schema:convert OldRequest` (labels from `attributes()` are kept) or call the `convert-rules` MCP tool with the old `rules()` array. It returns builder code that is verified to compile to the same rules; rules it cannot express exactly stay as `->rule('...')`. Never drop a rule while converting.
 
 ## Checking your work
 

@@ -2,6 +2,28 @@
 
 All notable changes to `rule-schema` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- **Field labels**: `->label('Product name')` on any builder and `->labels([...])` on a schema. Labels are used in validation messages through Form Request `attributes()`, Livewire `validationAttributes()`, `RuleSchema::validate()` and builder `validate()` / `passes()`; nested labels get their full path.
+- **Turkish rules**: `turkishIdentityNumber()`, `turkishTaxNumber()`, `iban(?country)`, `turkishPhone(mobileOnly)` and `turkishLicensePlate()` with checksum validation and English / Turkish messages (`rule-schema::validation.*`).
+- **Testing helpers**: Pest expectations `toPassValidation()`, `toFailValidation()`, `toHaveRules()` (`PestExpectations::register()`) and the PHPUnit trait `AssertsRuleSchema`. They accept schemas, builders, `RuleSchemaRequest` classes and presets.
+- **Export**: `RuleSchema::toJsonSchema()`, `toOpenApiSchema()` and `toTypeScript()`; commands `rule-schema:export` (JSON Schema / OpenAPI document) and `rule-schema:typescript`.
+- **Fake data**: `$schema->fake($overrides)` and `rule-schema:fake` generate input that passes a schema.
+- **Commands** `rule-schema:show` (compiled rules, labels, messages) and `rule-schema:convert` (classic FormRequest or JSON rules to RuleSchema code).
+- MCP tools `export-json-schema` and `fake-data`; `show-rules` also returns labels.
+
+### Compatibility
+
+- `RuleSchemaRequest::attributes()` is declared without a return type, like Laravel's `FormRequest::attributes()`, so existing requests that override it untyped keep working.
+- Livewire components keep their `$validationAttributes` property: it is merged over the schema's labels.
+- `RuleSchema::add()` now also copies the builder's messages and label.
+
+### Documentation
+
+- README: the `timezone('per_country')` example threw at validation time (Laravel needs a country code) and `contains()` was listed as a string rule (Laravel's `contains` checks array values). Both rows are corrected.
+
 ## v2.2.0 - 2026-12-19
 
 ### Added

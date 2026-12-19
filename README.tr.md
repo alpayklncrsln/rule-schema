@@ -37,15 +37,20 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 - [Çoklu dosya ve görsel](#çoklu-dosya-ve-görsel)
 - [Enum, makro ve özel kurallar](#enum-makro-ve-özel-kurallar)
 - [Dosya grupları ve güvenlik yardımcıları](#dosya-grupları-ve-güvenlik-yardımcıları)
+- [Türkiye kuralları ve IBAN](#türkiye-kuralları-ve-iban)
 - [Veritabanı kuralları (`unique` / `exists`)](#veritabanı-kuralları-unique--exists)
 - [Koşullu kurallar](#koşullu-kurallar)
+- [Alan etiketleri](#alan-etiketleri)
 - [Veriyi temizleme ve dönüştürme](#veriyi-temizleme-ve-dönüştürme)
 - [Doğrudan doğrulama (request olmadan)](#doğrudan-doğrulama-request-olmadan)
+- [Şemalarınızı test etmek](#şemalarınızı-test-etmek)
 - [Hazır şemalar ve kısayollar](#hazır-şemalar-ve-kısayollar)
 - [Şema düzeyi yardımcılar](#şema-düzeyi-yardımcılar)
 - [Livewire ve Filament](#livewire-ve-filament)
 - [Çok adımlı formlar](#çok-adımlı-formlar)
 - [Model / veritabanı tablosundan kural üretme](#model--veritabanı-tablosundan-kural-üretme)
+- [JSON Schema, OpenAPI ve TypeScript](#json-schema-openapi-ve-typescript)
+- [Sahte veri](#sahte-veri)
 - [Artisan komutları](#artisan-komutları)
 - [AI asistanları (Boost ve MCP)](#ai-asistanları-boost-ve-mcp)
 - [Kural referansı](#kural-referansı)
@@ -436,6 +441,25 @@ $rules = RuleSchema::create(
 
 ---
 
+## Türkiye kuralları ve IBAN
+
+Türk formları için kontrol haneleriyle doğrulanan kurallar; `R::string()` ve `Rule::make()` üzerinde kullanılabilir:
+
+```php
+RuleSchema::create(
+    R::string('tc')->required()->turkishIdentityNumber(),        // T.C. Kimlik No, iki kontrol hanesiyle
+    R::string('tax_number')->turkishTaxNumber(),                 // Vergi Kimlik No (10 hane)
+    R::string('iban')->required()->iban('TR'),                   // uzunluk + mod-97; iban() her ülkeyi kabul eder
+    R::string('phone')->turkishPhone(),                          // +90 532 123 45 67, 0212 123 45 67, ...
+    R::string('mobile')->turkishPhone(mobileOnly: true),         // yalnızca 5xx
+    R::string('plate')->turkishLicensePlate(),                   // 34 ABC 123, 06 AB 1234, 35 A 12345
+);
+```
+
+Mesajlar İngilizce ve Türkçe gelir (`rule-schema::validation.*`) ve uygulamanın diline uyar. Kendi mesajınızı son parametre olarak verin: `->iban(message: 'IBAN hatalı.')`. Dosyaları `php artisan vendor:publish --tag=rule-schema-translations` ile yayınlayabilirsiniz.
+
+---
+
 ## Veritabanı kuralları (`unique` / `exists`)
 
 Tipe özel builder'larda `unique()` ve `exists()` Laravel'in kural nesnelerini oluşturur. Sütun varsayılan olarak alan
@@ -470,6 +494,24 @@ R::string('bio')
 ```
 
 Alan eklemek veya çıkarmak için [şema düzeyi yardımcıları](#şema-düzeyi-yardımcılar) kullanın.
+
+---
+
+## Alan etiketleri
+
+Laravel, `product_name` adlı bir alan için "The product name field is required." yazar. `label()` ile alana okunur bir ad verin; ad Laravel'in `attributes()` listesine girer ve bütün mesajlarda kullanılır:
+
+```php
+RuleSchema::create(
+    R::string('product_name')->required()->label('Ürün adı'),
+    R::array('address')->children([
+        R::string('city')->required()->label('Şehir'),   // address.city etiketi
+    ]),
+);
+// Türkçe dil dosyasıyla: "Ürün adı alanı zorunludur."
+```
+
+Etiketler Form Request'te (`attributes()`), Livewire'da (`validationAttributes()`), `RuleSchema::validate()` içinde ve tek bir builder'ın `validate()` / `passes()` metotlarında çalışır. Birden fazla etiketi şema üzerinde `->labels(['email' => 'E-posta', 'name' => 'Ad'])` ile tek seferde verebilirsiniz.
 
 ---
 
@@ -527,6 +569,52 @@ R::array()->children([
     R::string('email')->required()->email(),
 ])->passes(['name' => 'Alpay', 'email' => 'alpay@example.com']); // true
 ```
+
+---
+
+## Şemalarınızı test etmek
+
+Şemalar, builder'lar, `RuleSchemaRequest` sınıfları ve hazır şemalar için doğrulamalar. Başarısız olduklarında bütün doğrulama hatalarını gösterirler.
+
+**Pest.** Beklentileri `tests/Pest.php` içinde bir kez kaydedin:
+
+```php
+\Alpayklncrsln\RuleSchema\Testing\PestExpectations::register();
+```
+
+```php
+it('validates products', function () {
+    expect(StoreProductRequest::class)
+        ->toPassValidation(['name' => 'Desk Lamp', 'stock' => 3, 'price' => 49.9])
+        ->toFailValidation(['stock' => -1], ['name', 'stock'])
+        ->toFailValidation([], ['name' => 'The name field is required.'])
+        ->toHaveRules(['name' => ['string', 'required', 'max:120']]);
+
+    expect(UpdateProductRequest::class)->toFailValidation(['name' => 'Lamp'], 'sku', method: 'PUT');
+});
+```
+
+**PHPUnit.** `AssertsRuleSchema` trait'ini kullanın:
+
+```php
+use Alpayklncrsln\RuleSchema\Testing\AssertsRuleSchema;
+
+class ProductValidationTest extends TestCase
+{
+    use AssertsRuleSchema;
+
+    public function test_products(): void
+    {
+        $this->assertSchemaPasses(StoreProductRequest::class, ['name' => 'Desk Lamp', 'stock' => 3, 'price' => 49.9])
+            ->assertSchemaFails(StoreProductRequest::class, ['stock' => -1], ['name', 'stock'])
+            ->assertSchemaRules(StoreProductRequest::class, ['stock' => ['numeric', 'required', 'integer', 'min:0']]);
+    }
+}
+```
+
+Yardımcılar request'in `ruleSchema()` sonucunu (kurallar, mesajlar ve etiketler) doğrular. `prepareForValidation()`, `after()` veya ezilmiş `messages()` / `attributes()` içine yazdığınız mantık yalnızca gerçek bir request'te çalışır: onu bir HTTP testiyle kapsayın.
+
+Başlangıç için geçerli veri mi lazım? `$schema->fake()` üretir: [Sahte veri](#sahte-veri) bölümüne bakın.
 
 ---
 
@@ -647,14 +735,72 @@ $rules = RuleSchema::model(Product::class)->getRules();
 
 ---
 
+## JSON Schema, OpenAPI ve TypeScript
+
+Aynı kuralları API dokümantasyonuna ve ön yüze aktarın.
+
+```php
+$schema = (new StoreProductRequest)->ruleSchema();
+
+$schema->toJsonSchema('Product');      // JSON Schema draft 2020-12
+$schema->toOpenApiSchema('Product');   // OpenAPI 3.1 şema nesnesi (örn. request body)
+$schema->toTypeScript('ProductForm');  // export interface ProductForm { ... }
+```
+
+[Eksiksiz örnekteki](#eksiksiz-bir-örnek) request için `toTypeScript()` şunu döndürür:
+
+```ts
+export interface ProductForm {
+    name: string;
+    description?: string | null;
+    stock: number;
+    price: number;
+    active?: boolean | null;
+    released_at?: string | null;
+    tags?: string[] | null;
+}
+```
+
+Tipler, `required`, `nullable`, uzunluklar, aralıklar, `in` / enum'lar, biçimler (email, uri, uuid, date, …), desenler, dosya türleri, iç içe `children()` / `each()`, etiketler (`title` olarak) ve `confirmed` alanları aktarılır. Karşılığı olmayan kurallar (`exists`, `unique`, `required_if`, …) `withLaravelRules: true` verildiğinde `x-laravel-rules` içinde korunur.
+
+Komut satırından:
+
+```bash
+php artisan rule-schema:export StoreProductRequest                  # JSON Schema
+php artisan rule-schema:export StoreProductRequest --format=openapi
+php artisan rule-schema:export --output=public/openapi.json         # bütün request'ler tek OpenAPI belgesinde
+php artisan rule-schema:typescript                                  # resources/js/types/rule-schema.d.ts
+```
+
+---
+
+## Sahte veri
+
+`fake()`, şemadan geçen veri üretir; testler, seeder'lar ve API örnekleri için:
+
+```php
+$data = (new StoreProductRequest)->ruleSchema()->fake(['name' => 'Desk Lamp']);  // değiştirmeler nokta notasyonuyla
+
+$this->postJson('/api/products', $data)->assertCreated();
+```
+
+Tiplere, uzunluklara, aralıklara, `in` / enum'lara, biçimlere, `regex`'e, tarihlere (`after`, `before`, `date_format`), dosyalara (`image`, `mimes`, boyut, `dimensions`), iç içe dizilere, `confirmed` ve `same` kurallarına uyar; geçerli T.C. kimlik no, vergi no, IBAN, telefon ve plaka üretir. Veritabanına (`exists`, `unique`) veya ağa (`email:dns`) bağlı değerler garanti edilemez: bunları kendiniz verin. `php artisan rule-schema:fake StoreProductRequest` bir örnek yazdırır.
+
+---
+
 ## Artisan komutları
 
-| Komut                                           | Oluşturduğu                                                          |
+| Komut                                           | Ne yapar                                                             |
 |-------------------------------------------------|----------------------------------------------------------------------|
 | `php artisan make:rule-schema SignupRequest`    | `app/Http/Requests` içinde boş bir `RuleSchemaRequest`               |
 | `php artisan make:rule-schema Product --m`      | `App\Models\Product` tablosundan doldurulmuş `ProductRequest`        |
 | `php artisan rule-schema:auth all`              | `app/Http/Requests/Auth` içinde `Login`, `Register`, `ResetPassword` ve `UpdatePassword` request'leri |
 | `php artisan rule-schema:auth login`            | Yalnızca biri (`login`, `register`, `reset-password`, `update-password`) |
+| `php artisan rule-schema:show StoreProductRequest` | Derlenmiş kuralları, etiketleri ve mesajları yazdırır (`--method=PUT`, `--json`); argümansız bütün request'leri listeler |
+| `php artisan rule-schema:convert OldRequest`    | Klasik bir `FormRequest`'i (veya JSON kural nesnesini) RuleSchema koduna çevirir; aynı kuralları ürettiği doğrulanır |
+| `php artisan rule-schema:export StoreProductRequest` | JSON Schema veya OpenAPI (`--format=openapi`, `--output=`) |
+| `php artisan rule-schema:typescript`            | Bütün request'ler için `resources/js/types/rule-schema.d.ts` dosyasına TypeScript tipleri |
+| `php artisan rule-schema:fake StoreProductRequest` | Request'ten geçen örnek veri |
 
 > `--m` ile request adını değil **model** adını verin (`Product`). Modelin kullandığı tablo mevcut olmalıdır.
 
@@ -712,6 +858,8 @@ Asistanınıza ekleyin, örneğin `.mcp.json` içinde:
 | `validate-data` | Bir JSON verisini HTTP isteği olmadan request'e karşı doğrular; hataları veya temizlenmiş veriyi döndürür. |
 | `convert-rules` | Klasik `'required\|string\|max:255'` kurallarını builder koduna çevirir. Her metodun orijinal kurala geri derlendiği kontrol edilir; çevrilemeyenler `->rule('...')` olarak kalır. |
 | `generate-rules-from-model` | Bir modelin veritabanı sütunlarından taslak şema üretir. Dosya yazmaz. |
+| `export-json-schema` | Bir request için JSON Schema, OpenAPI şeması veya TypeScript arayüzü döndürür. |
+| `fake-data` | Request'ten geçen örnek veri döndürür. |
 
 Bütün araçlar salt okunurdur. `validate-data`, `exists` / `unique` kurallarını yapılandırılmış veritabanınızda çalıştırır. Sunucuyu kapatmak için config dosyasını yayınlayın (`php artisan vendor:publish --tag=rule-schema-config`) ve `mcp.enabled` değerini `false` yapın.
 
@@ -775,7 +923,9 @@ Her metodun son parametresi isteğe bağlı özel mesajdır, örn. `->max(255, '
 </details>
 
 <details>
-<summary><b>`R::string()`</b> (36)</summary>
+<summary><b>`R::string()`</b> (40)</summary>
+
+Kural nesneleri sınıf adıyla gösterilir: `new Password(...)` Laravel'in `Password` kuralıdır, Türkiye kuralları `Alpayklncrsln\RuleSchema\Rules` altındaki sınıflardır.
 
 | Çağrı | Ürettiği |
 |-------|----------|
@@ -795,7 +945,7 @@ Her metodun son parametresi isteğe bağlı özel mesajdır, örn. `->max(255, '
 | `->ulid()` | `ulid` |
 | `->hexColor()` | `hex_color` |
 | `->timezone()` | `timezone:all` |
-| `->timezone('per_country')` | `timezone:per_country` |
+| `->timezone('per_country,TR')` | `timezone:per_country,TR` |
 | `->alpha()` | `alpha` |
 | `->alphaAscii()` | `alpha:ascii` |
 | `->alphaNumeric()` | `alpha_num` |
@@ -812,9 +962,13 @@ Her metodun son parametresi isteğe bağlı özel mesajdır, örn. `->max(255, '
 | `->endsWith(['.com', '.net'])` | `ends_with:.com,.net` |
 | `->doesntStartWith(['admin'])` | `doesnt_start_with:admin` |
 | `->doesntEndWith(['.exe'])` | `doesnt_end_with:.exe` |
-| `->contains(['@'])` | `contains:@` |
 | `->currentPassword()` | `current_password` |
 | `->passwordSecurity(min: 12, mixedCase: true, numbers: true, symbols: true)` | `new Password(...)` |
+| `->turkishIdentityNumber()` | `TurkishIdentityNumber` |
+| `->turkishTaxNumber()` | `TurkishTaxNumber` |
+| `->iban('TR')` | `Iban` |
+| `->turkishPhone(mobileOnly: true)` | `TurkishPhone` |
+| `->turkishLicensePlate()` | `TurkishLicensePlate` |
 
 </details>
 
@@ -902,7 +1056,7 @@ Elemanlar için ayrıca [`children()` / `each()`](#iç-içe-diziler-children-ve-
 </details>
 
 <details>
-<summary><b>Yalnızca `Rule::make()`</b> (9)</summary>
+<summary><b>Yalnızca `Rule::make()`</b> (10)</summary>
 
 Klasik builder yukarıdaki bütün metotlara (tip kuralı eklemeden) ve bunlara sahiptir. `exists()` / `unique()` düz metin üretir.
 
@@ -917,6 +1071,7 @@ Klasik builder yukarıdaki bütün metotlara (tip kuralı eklemeden) ve bunlara 
 | `->unique('users', 'email')` | `unique:users,email` |
 | `->unique('users', 'email', '5')` | `unique:users,email,5` |
 | `->rule('alpha:ascii')` | `alpha:ascii` |
+| `->array()->contains(['admin'])` | `array` `contains:admin` |
 
 </details>
 

@@ -2,6 +2,7 @@
 
 namespace Alpayklncrsln\RuleSchema\Mcp\Tools;
 
+use Alpayklncrsln\RuleSchema\Commands\ShowRulesCommand;
 use Alpayklncrsln\RuleSchema\Support\SchemaInspector;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -13,7 +14,7 @@ use Throwable;
 #[IsReadOnly]
 class ShowRules extends Tool
 {
-    protected string $description = 'Show the exact Laravel validation rules and custom messages a RuleSchemaRequest (or preset) compiles to, for a given HTTP method.';
+    protected string $description = 'Show the exact Laravel validation rules and custom messages a RuleSchemaRequest (or preset) compiles to (with custom messages and field labels), for a given HTTP method.';
 
     public function handle(Request $request, SchemaInspector $inspector): Response
     {
@@ -29,9 +30,21 @@ class ShowRules extends Tool
         }
 
         return Response::json([
-            'rules' => self::printable($schema->getRules()),
+            'rules' => ShowRulesCommand::printable($schema->getRules()),
             'messages' => $schema->getMessages(),
+            'labels' => $schema->getAttributes(),
         ]);
+    }
+
+    /**
+     * @deprecated since 2.3, use ShowRulesCommand::printable(). Kept for code written against 2.2.
+     *
+     * @param  array<string, array<int, mixed>>  $rules
+     * @return array<string, array<int, string>>
+     */
+    public static function printable(array $rules): array
+    {
+        return ShowRulesCommand::printable($rules);
     }
 
     public function schema(JsonSchema $schema): array
@@ -43,22 +56,5 @@ class ShowRules extends Tool
             'method' => $schema->string()
                 ->description('HTTP method to resolve method-specific rules (postSchema, putSchema, ...). Defaults to POST.'),
         ];
-    }
-
-    /**
-     * @param  array<string, array<int, mixed>>  $rules
-     * @return array<string, array<int, string>>
-     */
-    public static function printable(array $rules): array
-    {
-        return array_map(fn (array $fieldRules): array => array_map(
-            fn (mixed $rule): string => match (true) {
-                is_string($rule) => $rule,
-                $rule instanceof \Stringable => (string) $rule,
-                $rule instanceof \Closure => 'Closure',
-                default => $rule::class,
-            },
-            $fieldRules
-        ), $rules);
     }
 }

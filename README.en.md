@@ -36,15 +36,20 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 - [Multiple files & images](#multiple-files--images)
 - [Enums, macros, custom rules](#enums-macros-custom-rules)
 - [File groups & security helpers](#file-groups--security-helpers)
+- [Turkish rules & IBAN](#turkish-rules--iban)
 - [Database rules (`unique` / `exists`)](#database-rules-unique--exists)
 - [Conditional rules](#conditional-rules)
+- [Field labels](#field-labels)
 - [Sanitizing & casting input](#sanitizing--casting-input)
 - [Validating without a request](#validating-without-a-request)
+- [Testing your schemas](#testing-your-schemas)
 - [Ready-made schemas and shortcuts](#ready-made-schemas-and-shortcuts)
 - [Schema-level helpers](#schema-level-helpers)
 - [Livewire & Filament](#livewire--filament)
 - [Multi-step forms](#multi-step-forms)
 - [Rules from a model / database table](#rules-from-a-model--database-table)
+- [JSON Schema, OpenAPI & TypeScript](#json-schema-openapi--typescript)
+- [Fake data](#fake-data)
 - [Artisan commands](#artisan-commands)
 - [AI assistants (Boost & MCP)](#ai-assistants-boost--mcp)
 - [Rule reference](#rule-reference)
@@ -433,6 +438,25 @@ $rules = RuleSchema::create(
 
 ---
 
+## Turkish rules & IBAN
+
+Checksum-validated rules for Turkish forms, available on `R::string()` and `Rule::make()`:
+
+```php
+RuleSchema::create(
+    R::string('tc')->required()->turkishIdentityNumber(),        // T.C. Kimlik No, both check digits
+    R::string('tax_number')->turkishTaxNumber(),                 // Vergi Kimlik No (10 digits)
+    R::string('iban')->required()->iban('TR'),                   // length + mod-97; iban() accepts any country
+    R::string('phone')->turkishPhone(),                          // +90 532 123 45 67, 0212 123 45 67, ...
+    R::string('mobile')->turkishPhone(mobileOnly: true),         // 5xx only
+    R::string('plate')->turkishLicensePlate(),                   // 34 ABC 123, 06 AB 1234, 35 A 12345
+);
+```
+
+Messages ship in English and Turkish (`rule-schema::validation.*`) and follow the app locale. Pass your own as the last argument: `->iban(message: 'IBAN is invalid.')`. Publish them with `php artisan vendor:publish --tag=rule-schema-translations`.
+
+---
+
 ## Database rules (`unique` / `exists`)
 
 On the typed builders, `unique()` and `exists()` create Laravel's rule objects. The column defaults to the attribute
@@ -467,6 +491,24 @@ R::string('bio')
 ```
 
 To add or remove whole fields, use the [schema-level helpers](#schema-level-helpers).
+
+---
+
+## Field labels
+
+Laravel writes "The product name field is required." for a field called `product_name`. Give it a readable name with `label()`; it ends up in Laravel's `attributes()`, so every message uses it:
+
+```php
+RuleSchema::create(
+    R::string('product_name')->required()->label('Product name'),
+    R::array('address')->children([
+        R::string('city')->required()->label('City'),   // label of address.city
+    ]),
+);
+// "The Product name field is required."
+```
+
+Labels work in Form Requests (`attributes()`), Livewire (`validationAttributes()`), `RuleSchema::validate()` and a single builder's `validate()` / `passes()`. Set several at once with `->labels(['email' => 'E-mail', 'name' => 'Name'])` on the schema.
 
 ---
 
@@ -524,6 +566,52 @@ R::array()->children([
     R::string('email')->required()->email(),
 ])->passes(['name' => 'Alpay', 'email' => 'alpay@example.com']); // true
 ```
+
+---
+
+## Testing your schemas
+
+Assertions for schemas, builders, `RuleSchemaRequest` classes and presets. They report every validation error when they fail.
+
+**Pest.** Register the expectations once in `tests/Pest.php`:
+
+```php
+\Alpayklncrsln\RuleSchema\Testing\PestExpectations::register();
+```
+
+```php
+it('validates products', function () {
+    expect(StoreProductRequest::class)
+        ->toPassValidation(['name' => 'Desk Lamp', 'stock' => 3, 'price' => 49.9])
+        ->toFailValidation(['stock' => -1], ['name', 'stock'])
+        ->toFailValidation([], ['name' => 'The name field is required.'])
+        ->toHaveRules(['name' => ['string', 'required', 'max:120']]);
+
+    expect(UpdateProductRequest::class)->toFailValidation(['name' => 'Lamp'], 'sku', method: 'PUT');
+});
+```
+
+**PHPUnit.** Use the `AssertsRuleSchema` trait:
+
+```php
+use Alpayklncrsln\RuleSchema\Testing\AssertsRuleSchema;
+
+class ProductValidationTest extends TestCase
+{
+    use AssertsRuleSchema;
+
+    public function test_products(): void
+    {
+        $this->assertSchemaPasses(StoreProductRequest::class, ['name' => 'Desk Lamp', 'stock' => 3, 'price' => 49.9])
+            ->assertSchemaFails(StoreProductRequest::class, ['stock' => -1], ['name', 'stock'])
+            ->assertSchemaRules(StoreProductRequest::class, ['stock' => ['numeric', 'required', 'integer', 'min:0']]);
+    }
+}
+```
+
+The helpers validate the request's `ruleSchema()` (rules, messages and labels). Logic you add in `prepareForValidation()`, `after()` or an overridden `messages()` / `attributes()` runs only in a real request: cover it with an HTTP test.
+
+Need valid input to start from? `$schema->fake()` builds it: see [Fake data](#fake-data).
 
 ---
 
@@ -644,14 +732,72 @@ $rules = RuleSchema::model(Product::class)->getRules();
 
 ---
 
+## JSON Schema, OpenAPI & TypeScript
+
+Describe the same rules to API documentation and to your frontend.
+
+```php
+$schema = (new StoreProductRequest)->ruleSchema();
+
+$schema->toJsonSchema('Product');      // JSON Schema draft 2020-12
+$schema->toOpenApiSchema('Product');   // OpenAPI 3.1 schema object (e.g. a request body)
+$schema->toTypeScript('ProductForm');  // export interface ProductForm { ... }
+```
+
+For the [complete example](#a-complete-example) `toTypeScript()` returns:
+
+```ts
+export interface ProductForm {
+    name: string;
+    description?: string | null;
+    stock: number;
+    price: number;
+    active?: boolean | null;
+    released_at?: string | null;
+    tags?: string[] | null;
+}
+```
+
+Types, `required`, `nullable`, lengths, ranges, `in` / enums, formats (email, uri, uuid, date, …), patterns, file types, nested `children()` / `each()`, labels (as `title`) and `confirmed` fields are exported. Rules without an equivalent (`exists`, `unique`, `required_if`, …) are kept in `x-laravel-rules` when you pass `withLaravelRules: true`.
+
+From the command line:
+
+```bash
+php artisan rule-schema:export StoreProductRequest                  # JSON Schema
+php artisan rule-schema:export StoreProductRequest --format=openapi
+php artisan rule-schema:export --output=public/openapi.json         # every request as one OpenAPI document
+php artisan rule-schema:typescript                                  # resources/js/types/rule-schema.d.ts
+```
+
+---
+
+## Fake data
+
+`fake()` returns input that passes the schema, for tests, seeders and API examples:
+
+```php
+$data = (new StoreProductRequest)->ruleSchema()->fake(['name' => 'Desk Lamp']);  // overrides use dot notation
+
+$this->postJson('/api/products', $data)->assertCreated();
+```
+
+It respects types, lengths, ranges, `in` / enums, formats, `regex`, dates (`after`, `before`, `date_format`), files (`image`, `mimes`, size, `dimensions`), nested arrays, `confirmed` and `same`, and generates valid T.C. identity numbers, tax numbers, IBANs, phone numbers and plates. Values checked against the database (`exists`, `unique`) or the network (`email:dns`) cannot be guaranteed: override them. `php artisan rule-schema:fake StoreProductRequest` prints an example.
+
+---
+
 ## Artisan commands
 
-| Command                                         | Creates                                                              |
+| Command                                         | What it does                                                         |
 |-------------------------------------------------|----------------------------------------------------------------------|
 | `php artisan make:rule-schema SignupRequest`    | An empty `RuleSchemaRequest` in `app/Http/Requests`                  |
 | `php artisan make:rule-schema Product --m`      | `ProductRequest`, prefilled from the `App\Models\Product` table      |
 | `php artisan rule-schema:auth all`              | `Login`, `Register`, `ResetPassword` and `UpdatePassword` requests in `app/Http/Requests/Auth` |
 | `php artisan rule-schema:auth login`            | Only one of them (`login`, `register`, `reset-password`, `update-password`) |
+| `php artisan rule-schema:show StoreProductRequest` | Prints the compiled rules, labels and messages (`--method=PUT`, `--json`); lists every request without an argument |
+| `php artisan rule-schema:convert OldRequest`    | Converts a classic `FormRequest` (or a JSON object of rules) to RuleSchema code, verified to compile to the same rules |
+| `php artisan rule-schema:export StoreProductRequest` | JSON Schema or OpenAPI (`--format=openapi`, `--output=`) |
+| `php artisan rule-schema:typescript`            | TypeScript types for every request in `resources/js/types/rule-schema.d.ts` |
+| `php artisan rule-schema:fake StoreProductRequest` | Example data that passes the request |
 
 > With `--m`, pass the **model** name (`Product`), not the request name. The model must use a table that exists.
 
@@ -709,6 +855,8 @@ Add it to your assistant, for example in `.mcp.json`:
 | `validate-data` | Validates a JSON payload against a request without an HTTP call and returns the errors or the sanitized data. |
 | `convert-rules` | Converts classic `'required\|string\|max:255'` rules to builder code. Each method is checked to compile back to the original rule; anything else stays as `->rule('...')`. |
 | `generate-rules-from-model` | Drafts a schema from a model's database columns. Writes no files. |
+| `export-json-schema` | Returns JSON Schema, an OpenAPI schema or a TypeScript interface for a request. |
+| `fake-data` | Returns example input that passes a request. |
 
 All tools are read-only. `validate-data` runs `exists` / `unique` rules against your configured database. To turn the server off, publish the config (`php artisan vendor:publish --tag=rule-schema-config`) and set `mcp.enabled` to `false`.
 
@@ -772,7 +920,9 @@ Shown on `R::string('f')`; identical on `R::numeric()`, `R::date()`, `R::file()`
 </details>
 
 <details>
-<summary><b>`R::string()`</b> (36)</summary>
+<summary><b>`R::string()`</b> (40)</summary>
+
+Rule objects are shown by class name: `new Password(...)` is Laravel's `Password` rule, the Turkish rules are classes in `Alpayklncrsln\RuleSchema\Rules`.
 
 | Call | Produces |
 |------|----------|
@@ -792,7 +942,7 @@ Shown on `R::string('f')`; identical on `R::numeric()`, `R::date()`, `R::file()`
 | `->ulid()` | `ulid` |
 | `->hexColor()` | `hex_color` |
 | `->timezone()` | `timezone:all` |
-| `->timezone('per_country')` | `timezone:per_country` |
+| `->timezone('per_country,TR')` | `timezone:per_country,TR` |
 | `->alpha()` | `alpha` |
 | `->alphaAscii()` | `alpha:ascii` |
 | `->alphaNumeric()` | `alpha_num` |
@@ -809,9 +959,13 @@ Shown on `R::string('f')`; identical on `R::numeric()`, `R::date()`, `R::file()`
 | `->endsWith(['.com', '.net'])` | `ends_with:.com,.net` |
 | `->doesntStartWith(['admin'])` | `doesnt_start_with:admin` |
 | `->doesntEndWith(['.exe'])` | `doesnt_end_with:.exe` |
-| `->contains(['@'])` | `contains:@` |
 | `->currentPassword()` | `current_password` |
 | `->passwordSecurity(min: 12, mixedCase: true, numbers: true, symbols: true)` | `new Password(...)` |
+| `->turkishIdentityNumber()` | `TurkishIdentityNumber` |
+| `->turkishTaxNumber()` | `TurkishTaxNumber` |
+| `->iban('TR')` | `Iban` |
+| `->turkishPhone(mobileOnly: true)` | `TurkishPhone` |
+| `->turkishLicensePlate()` | `TurkishLicensePlate` |
 
 </details>
 
@@ -899,7 +1053,7 @@ Plus [`children()` / `each()`](#nested-arrays-children--each) for the items.
 </details>
 
 <details>
-<summary><b>`Rule::make()` only</b> (9)</summary>
+<summary><b>`Rule::make()` only</b> (10)</summary>
 
 The classic builder has every method above (without adding a type rule) plus these. Note that its `exists()` / `unique()` produce plain strings.
 
@@ -914,6 +1068,7 @@ The classic builder has every method above (without adding a type rule) plus the
 | `->unique('users', 'email')` | `unique:users,email` |
 | `->unique('users', 'email', '5')` | `unique:users,email,5` |
 | `->rule('alpha:ascii')` | `alpha:ascii` |
+| `->array()->contains(['admin'])` | `array` `contains:admin` |
 
 </details>
 

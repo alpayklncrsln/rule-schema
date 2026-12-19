@@ -150,7 +150,18 @@ test('every method registers its message under a rule it actually produces', fun
 
         $rule = Rule::make('f');
         $method->invokeArgs($rule, $args($method));
-        $produced = array_map(fn ($r) => 'f.'.explode(':', $r)[0], $rule->getRule()['f']);
+        $compiled = $rule->getRule()['f'];
+        $objects = array_filter($compiled, 'is_object');
+
+        // Rule objects (Turkish rules, IBAN) carry their message themselves: Laravel keys custom
+        // messages for objects by class name, so the message is passed to the object instead.
+        if ($objects !== []) {
+            expect(array_map(fn ($object) => (fn () => $this->message)->call($object), $objects))->each->toBe('MSG');
+
+            continue;
+        }
+
+        $produced = array_map(fn ($r) => 'f.'.explode(':', $r)[0], $compiled);
 
         expect($rule->getMessage())->not->toBe([], $method->getName().' registers no message');
         foreach (array_keys($rule->getMessage()) as $key) {

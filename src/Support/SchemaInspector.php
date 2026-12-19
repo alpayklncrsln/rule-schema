@@ -110,7 +110,7 @@ class SchemaInspector
      */
     public function findClass(string $target): string
     {
-        $target = ltrim($target, '\\');
+        $target = ltrim(str_replace('/', '\\', $target), '\\');
 
         if (class_exists($target) && is_subclass_of($target, RuleSchemaRequest::class)) {
             return $target;

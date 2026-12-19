@@ -2,6 +2,12 @@
 
 namespace Alpayklncrsln\RuleSchema\Concerns;
 
+use Alpayklncrsln\RuleSchema\Rules\Iban;
+use Alpayklncrsln\RuleSchema\Rules\TurkishIdentityNumber;
+use Alpayklncrsln\RuleSchema\Rules\TurkishLicensePlate;
+use Alpayklncrsln\RuleSchema\Rules\TurkishPhone;
+use Alpayklncrsln\RuleSchema\Rules\TurkishTaxNumber;
+
 /**
  * Shared rule methods. Used by both Rule and the typed builders.
  */
@@ -234,6 +240,46 @@ trait StringRules
     {
         $this->rule['min'] = $min;
         $this->setMessage(__FUNCTION__, $message);
+
+        return $this;
+    }
+
+    // Turkey and banking:
+
+    /** T.C. Kimlik No with its checksum digits. */
+    public function turkishIdentityNumber(?string $message = null): static
+    {
+        return $this->ruleObject('turkish_identity_number', new TurkishIdentityNumber($message));
+    }
+
+    /** Vergi Kimlik No (10 digits) with its checksum digit. */
+    public function turkishTaxNumber(?string $message = null): static
+    {
+        return $this->ruleObject('turkish_tax_number', new TurkishTaxNumber($message));
+    }
+
+    /** IBAN with country length and mod-97 checksum; pass a country code ('TR') to accept only that country. */
+    public function iban(?string $country = null, ?string $message = null): static
+    {
+        return $this->ruleObject('iban', new Iban($country, $message));
+    }
+
+    /** Turkish landline or mobile number, with or without +90 / 0 and separators. */
+    public function turkishPhone(bool $mobileOnly = false, ?string $message = null): static
+    {
+        return $this->ruleObject('turkish_phone', new TurkishPhone($mobileOnly, $message));
+    }
+
+    /** Turkish vehicle plate: "34 ABC 123", "06AB1234", ... */
+    public function turkishLicensePlate(?string $message = null): static
+    {
+        return $this->ruleObject('turkish_license_plate', new TurkishLicensePlate($message));
+    }
+
+    protected function ruleObject(string $key, object $rule): static
+    {
+        $this->rule[$key] = $rule;
+        $this->setMessage($key);
 
         return $this;
     }

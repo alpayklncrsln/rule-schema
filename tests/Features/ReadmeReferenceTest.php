@@ -57,7 +57,11 @@ function evalReadmeCode(string $code): mixed
 
 function renderCompiledRule(mixed $rule): string
 {
-    return $rule instanceof Password ? 'new Password(...)' : (string) $rule;
+    return match (true) {
+        $rule instanceof Password => 'new Password(...)',
+        $rule instanceof Stringable || is_string($rule) => (string) $rule,
+        default => class_basename($rule),
+    };
 }
 
 foreach (['README.en.md', 'README.tr.md'] as $readmeFile) {

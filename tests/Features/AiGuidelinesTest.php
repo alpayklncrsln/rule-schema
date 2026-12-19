@@ -8,6 +8,8 @@ use Alpayklncrsln\RuleSchema\R;
 use Alpayklncrsln\RuleSchema\Rule;
 use Alpayklncrsln\RuleSchema\RuleSchema;
 use Alpayklncrsln\RuleSchema\StringRuleBuilder;
+use Alpayklncrsln\RuleSchema\Testing\AssertsRuleSchema;
+use Alpayklncrsln\RuleSchema\Testing\PestExpectations;
 
 /*
  * The Boost guideline and skill teach AI assistants how to use the package.
@@ -36,8 +38,10 @@ test('every method mentioned exists on a builder, R or RuleSchema', function (st
     preg_match_all('/```php\n(.*?)```/s', aiFile($path), $blocks);
     preg_match_all('/(?:->|::)?\b([a-z][A-Za-z]+)\(/', implode("\n", [...$inline[0], ...$blocks[1]]), $calls);
 
-    $ignored = ['fn', 'passes', 'make', 'create', 'validate', 'getRules', 'ruleSchema', 'validated', 'safe', 'rules', 'messages', 'sanitize'];
-    $classes = [StringRuleBuilder::class, NumericRuleBuilder::class, DateRuleBuilder::class, FileRuleBuilder::class, ArrayRuleBuilder::class, Rule::class, R::class, RuleSchema::class];
+    $ignored = ['fn', 'passes', 'make', 'create', 'validate', 'getRules', 'ruleSchema', 'validated', 'safe', 'rules', 'messages', 'attributes', 'sanitize', 'expect', 'register',
+        'toPassValidation', 'toFailValidation', 'toHaveRules']; // the Pest expectations are verified in TestingHelpersTest
+    $classes = [StringRuleBuilder::class, NumericRuleBuilder::class, DateRuleBuilder::class, FileRuleBuilder::class, ArrayRuleBuilder::class, Rule::class, R::class, RuleSchema::class,
+        AssertsRuleSchema::class, PestExpectations::class];
 
     $missing = collect($calls[1])->unique()
         ->reject(fn ($method) => in_array($method, $ignored, true))

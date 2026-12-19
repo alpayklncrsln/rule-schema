@@ -25,4 +25,15 @@ trait InteractsWithRuleSchema
     {
         return $this->getRuleSchema()->getMessages();
     }
+
+    /**
+     * Livewire reads field labels from validationAttributes(). A $validationAttributes property
+     * on the component is still honoured and wins over the schema's labels.
+     */
+    public function validationAttributes(): array
+    {
+        $own = property_exists($this, 'validationAttributes') && is_array($this->validationAttributes) ? $this->validationAttributes : [];
+
+        return array_merge($this->getRuleSchema()->getAttributes(), $own);
+    }
 }

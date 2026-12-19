@@ -85,7 +85,8 @@ test('every rule of the README reference converts back exactly', function () {
         foreach ($rows[1] as $produces) {
             preg_match_all('/`([^`]+)`/', str_replace('\|', '|', $produces), $m);
             foreach ($m[1] as $token) {
-                if (! str_contains($token, 'Password') && ! str_starts_with($token, 'regex:') && ! str_starts_with($token, 'not_regex:')) {
+                // Rule objects (shown by class name) and regexes are not rule strings to convert.
+                if (! ctype_upper($token[0]) && ! str_contains($token, 'Password') && ! str_starts_with($token, 'regex:') && ! str_starts_with($token, 'not_regex:')) {
                     $tokens[] = $token;
                 }
             }

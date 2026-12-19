@@ -74,6 +74,11 @@ class MultiStepSchema
         return $this->ruleSchema->getMessages();
     }
 
+    public function getAttributes(): array
+    {
+        return $this->ruleSchema->getAttributes();
+    }
+
     public function getSchema(): RuleSchema
     {
         return $this->ruleSchema;
