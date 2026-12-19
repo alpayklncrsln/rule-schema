@@ -311,3 +311,36 @@ test('image and file shortcuts limit size to 2 MB instead of requiring exactly 2
     expect(R::image()->getRule()['image'])->toBe(['image', 'max:2048'])
         ->and(DefaultRule::file()->getRule()['file'])->toBe(['file', 'max:2048']);
 });
+
+test('schema-level helpers: when, expect, existsMerge, bailed', function () {
+    $schema = RuleSchema::create(
+        R::string('name')->required(),
+        R::string('nickname')->nullable(),
+    )
+        ->when(true, R::string('bio')->nullable())
+        ->when(false, R::string('never')->required())
+        ->existsMerge('name', R::string('surname')->required())
+        ->existsMerge('missing', R::string('ghost')->required())
+        ->expect(['nickname']);
+
+    expect(array_keys($schema->getRules()))->toBe(['name', 'bio', 'surname'])
+        ->and(RuleSchema::create(R::string('a')->required()->max(3))->bailed()->getRules()['a'])->toContain('bail');
+});
+
+test('schema-level helpers: HTTP method specific rules', function (string $method, array $keys) {
+    request()->setMethod($method);
+
+    $schema = RuleSchema::create(R::string('title')->required())
+        ->postSchema(R::string('slug')->required())
+        ->putSchema(R::string('put_only')->required())
+        ->patchSchema(R::string('patch_only')->required())
+        ->matchSchema(rules: R::string('put_or_patch')->required())
+        ->deleteSchema(R::string('reason')->required());
+
+    expect(array_keys($schema->getRules()))->toBe($keys);
+})->with([
+    'POST' => ['POST', ['title', 'slug']],
+    'PUT' => ['PUT', ['title', 'put_only', 'put_or_patch']],
+    'PATCH' => ['PATCH', ['title', 'patch_only', 'put_or_patch']],
+    'DELETE' => ['DELETE', ['title', 'reason']],
+]);

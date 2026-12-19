@@ -52,7 +52,7 @@ class RuleSchema implements RuleSchemaInterface
                         $this->rules = array_merge($this->rules, $rule->getRules());
                         $this->messages = array_merge($this->messages, $rule->getMessages());
                     } else {
-                        throw new Exception('Invalid rule type. Must be an instance of ' . BaseRuleBuilder::class . ' or ' . RuleSchema::class . ' of them.');
+                        throw new Exception('Invalid rule type. Must be an instance of '.BaseRuleBuilder::class.' or '.RuleSchema::class.' of them.');
                     }
 
                 }
@@ -161,7 +161,7 @@ class RuleSchema implements RuleSchemaInterface
             foreach ($rules as $rule) {
                 if ($rule instanceof BaseRuleBuilder) {
                     $prefixedRule = clone $rule;
-                    $prefixedRule->attribute = $attribute . ($isMultiple ? '.*' : '') . ($rule->getAttribute() !== '' ? '.' . $rule->getAttribute() : '');
+                    $prefixedRule->attribute = $attribute.($isMultiple ? '.*' : '').($rule->getAttribute() !== '' ? '.'.$rule->getAttribute() : '');
                     $this->builders[] = $prefixedRule;
 
                     $this->rules[$attribute.($isMultiple ? '.*' : '').'.'.$rule->getAttribute()] = $rule->getRule()[$rule->getAttribute()];
@@ -173,7 +173,7 @@ class RuleSchema implements RuleSchemaInterface
                 } elseif ($rule instanceof RuleSchema) {
                     foreach ($rule->getBuilders() as $subBuilder) {
                         $prefixedRule = clone $subBuilder;
-                        $prefixedRule->attribute = $attribute . ($isMultiple ? '.*' : '') . ($subBuilder->getAttribute() !== '' ? '.' . $subBuilder->getAttribute() : '');
+                        $prefixedRule->attribute = $attribute.($isMultiple ? '.*' : '').($subBuilder->getAttribute() !== '' ? '.'.$subBuilder->getAttribute() : '');
                         $this->builders[] = $prefixedRule;
                     }
 
@@ -186,7 +186,7 @@ class RuleSchema implements RuleSchemaInterface
                         }
                     }
                 } else {
-                    throw new Exception('Invalid rule type. Must be an instance of ' . BaseRuleBuilder::class . ' of them.');
+                    throw new Exception('Invalid rule type. Must be an instance of '.BaseRuleBuilder::class.' of them.');
                 }
 
             }
@@ -207,8 +207,8 @@ class RuleSchema implements RuleSchemaInterface
 
     public function ruleClass(string $attribute, mixed $rule): self
     {
-        if (!$this->existsCacheData()) {
-            if (!isset($this->rules[$attribute])) {
+        if (! $this->existsCacheData()) {
+            if (! isset($this->rules[$attribute])) {
                 $this->rules[$attribute] = [];
             }
             $this->rules[$attribute][] = $rule;
@@ -240,7 +240,7 @@ class RuleSchema implements RuleSchemaInterface
 
     public function matchSchema(array $methods = ['put', 'patch'], BaseRuleBuilder|RuleSchema|array ...$rules): self
     {
-        $this->when(in_array(Request::method(), $methods), ...$rules);
+        $this->when(in_array(Request::method(), array_map('strtoupper', $methods), true), ...$rules);
 
         return $this;
     }
