@@ -7,10 +7,16 @@ use Alpayklncrsln\RuleSchema\RuleSchema;
 
 class DefaultRuleSchema
 {
-    public static function login(bool $remember = true): RuleSchema
+    public static function login(bool $remember = true, bool $emailExists = true): RuleSchema
     {
+        $email = Rule::make('email')->required()->email()->max();
+
+        if ($emailExists) {
+            $email->exists('users', 'email');
+        }
+
         return RuleSchema::create(
-            Rule::make('email')->required()->email()->max()->exists('users', 'email'),
+            $email,
             Rule::make('password')->required()->min(8)->max()
         )->when($remember, Rule::make('remember')->nullable()->boolean());
     }

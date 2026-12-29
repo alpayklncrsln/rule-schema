@@ -17,8 +17,8 @@ class RuleSchemaCommand extends Command
     public function handle(): int
     {
         $stubPath = __DIR__.'/../stubs/rule-schema.stub';
-        $name = str_replace('/', '\\', $this->argument('name'));
-        $namespace = 'App\\Http\\Requests'.(Str::beforeLast($name, '\\') != $name ? '\\'.trim(Str::after($name, '\\'), '\\') : '');
+        $name = trim(str_replace('/', '\\', $this->argument('name')), '\\');
+        $namespace = 'App\\Http\\Requests'.(Str::contains($name, '\\') ? '\\'.Str::beforeLast($name, '\\') : '');
         $targetPath = base_path('app/Http/Requests/'.str_replace(['\\', '/'], '/', $name).(! Str::contains($name, 'Request') ? 'Request' : '').'.php');
 
         if (File::exists($targetPath)) {

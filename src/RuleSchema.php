@@ -374,9 +374,9 @@ class RuleSchema implements RuleSchemaInterface
         return $validated;
     }
 
-    public static function login(bool $remember = true): self
+    public static function login(bool $remember = true, bool $emailExists = true): self
     {
-        return DefaultRuleSchema::login($remember);
+        return DefaultRuleSchema::login($remember, $emailExists);
     }
 
     public static function register(bool $passwordConfirmation = true): self

@@ -135,9 +135,9 @@ class FluentRule
     }
 
     // Reusable Schemas from DefaultRuleSchema:
-    public static function login(bool $remember = true): RuleSchema
+    public static function login(bool $remember = true, bool $emailExists = true): RuleSchema
     {
-        return DefaultRuleSchema::login($remember);
+        return DefaultRuleSchema::login($remember, $emailExists);
     }
 
     public static function register(bool $passwordConfirmation = true): RuleSchema

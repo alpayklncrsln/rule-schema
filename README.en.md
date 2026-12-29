@@ -678,7 +678,7 @@ Schemas (return a `RuleSchema`, also available as `RuleSchema::login()` etc.):
 
 | Method                       | Fields                                             |
 |------------------------------|----------------------------------------------------|
-| `R::login($remember = true)` | `email` (must exist in `users`), `password`, `remember` |
+| `R::login($remember = true, $emailExists = true)` | `email` (must exist in `users`; `emailExists: false` skips the check, so the form does not reveal which addresses have an account), `password`, `remember` |
 | `R::register($confirmation = true)` | `name`, `email` (unique in `users`), `password` (+ `confirmed`) |
 | `R::resetPassword()`         | `email` (must exist in `users`), `token`, `password` (+ `confirmed`) |
 | `R::updatePassword()`        | `password` (+ `confirmed`)                         |

@@ -2,6 +2,17 @@
 
 All notable changes to `rule-schema` will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- `make:rule-schema Admin/Product` wrote the class to `app/Http/Requests/Admin` with the namespace `App\Http\Requests\Product`, so it could not be autoloaded. The namespace now follows the folder (`App\Http\Requests\Admin`), at any depth.
+- `rule-schema:auth:all --force` deleted everything in `app/Http/Requests/Auth`, including your own requests. It now replaces only the four files it generates.
+
+### Added
+
+- `R::login(emailExists: false)` leaves out `exists:users,email`, so the login form does not reveal which addresses have an account. The check stays on by default; existing code behaves as before.
+
 ## v2.5.0 - 2026-12-20
 
 ### Fixed

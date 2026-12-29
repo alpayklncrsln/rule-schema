@@ -680,7 +680,7 @@ Başlangıç için geçerli veri mi lazım? `$schema->fake()` üretir: [Sahte ve
 
 | Metot                        | Alanlar                                            |
 |------------------------------|----------------------------------------------------|
-| `R::login($remember = true)` | `email` (`users` tablosunda olmalı), `password`, `remember` |
+| `R::login($remember = true, $emailExists = true)` | `email` (`users` tablosunda olmalı; `emailExists: false` kontrolü kapatır, böylece form hangi adreslerin kayıtlı olduğunu belli etmez), `password`, `remember` |
 | `R::register($confirmation = true)` | `name`, `email` (`users`'ta benzersiz), `password` (+ `confirmed`) |
 | `R::resetPassword()`         | `email` (`users` tablosunda olmalı), `token`, `password` (+ `confirmed`) |
 | `R::updatePassword()`        | `password` (+ `confirmed`)                         |
