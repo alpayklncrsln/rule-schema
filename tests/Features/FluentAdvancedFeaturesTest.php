@@ -75,7 +75,7 @@ test('fluent pre-defined rules and schemas work', function () {
     $loginSchema2 = RuleSchema::login(false)->getRules();
 
     expect($loginSchema1)->toBe([
-        'email' => ['required', 'email', 'max:255', 'exists:users,email'],
+        'email' => ['required', 'email', 'max:255'],
         'password' => ['required', 'min:8', 'max:255'],
     ]);
 

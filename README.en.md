@@ -678,7 +678,7 @@ Schemas (return a `RuleSchema`, also available as `RuleSchema::login()` etc.):
 
 | Method                       | Fields                                             |
 |------------------------------|----------------------------------------------------|
-| `R::login($remember = true)` | `email` (must exist in `users`), `password`, `remember` |
+| `R::login($remember = true)` | `email`, `password`, `remember` |
 | `R::register($confirmation = true)` | `name`, `email` (unique in `users`), `password` (+ `confirmed`) |
 | `R::resetPassword()`         | `email` (must exist in `users`), `token`, `password` (+ `confirmed`) |
 | `R::updatePassword()`        | `password` (+ `confirmed`)                         |
@@ -1213,7 +1213,7 @@ The classic builder has every method above (without adding a type rule) plus the
 
 ```php
 R::login()->getRules();
-// 'email'    => ['required', 'email', 'max:255', 'exists:users,email'],
+// 'email'    => ['required', 'email', 'max:255'],
 // 'password' => ['required', 'min:8', 'max:255'],
 // 'remember' => ['nullable', 'boolean'],
 

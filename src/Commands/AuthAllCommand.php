@@ -7,16 +7,18 @@ use Illuminate\Support\Facades\File;
 
 class AuthAllCommand extends Command
 {
-    protected $signature = 'rule-schema:auth:all {--force : Auth folder force delete and create}';
+    protected $signature = 'rule-schema:auth:all {--force : Overwrite the four generated Auth requests; other files in the folder are kept}';
 
     protected $description = 'RuleSchema Auth All request creation';
 
     public function handle(): int
     {
-        if ($this->option('force') && File::exists(base_path('app/Http/Requests/Auth'))) {
-            File::cleanDirectory(base_path('app/Http/Requests/Auth'));
-            File::deleteDirectory(base_path('app/Http/Requests/Auth'), true);
+        if ($this->option('force')) {
+            foreach (['Login', 'Register', 'ResetPassword', 'UpdatePassword'] as $type) {
+                File::delete(base_path("app/Http/Requests/Auth/{$type}Request.php"));
+            }
         }
+
         $this->call('rule-schema:auth:login');
         $this->call('rule-schema:auth:register');
         $this->call('rule-schema:auth:reset-password');

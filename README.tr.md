@@ -680,7 +680,7 @@ Başlangıç için geçerli veri mi lazım? `$schema->fake()` üretir: [Sahte ve
 
 | Metot                        | Alanlar                                            |
 |------------------------------|----------------------------------------------------|
-| `R::login($remember = true)` | `email` (`users` tablosunda olmalı), `password`, `remember` |
+| `R::login($remember = true)` | `email`, `password`, `remember` |
 | `R::register($confirmation = true)` | `name`, `email` (`users`'ta benzersiz), `password` (+ `confirmed`) |
 | `R::resetPassword()`         | `email` (`users` tablosunda olmalı), `token`, `password` (+ `confirmed`) |
 | `R::updatePassword()`        | `password` (+ `confirmed`)                         |
@@ -1217,7 +1217,7 @@ Klasik builder yukarıdaki bütün metotlara (tip kuralı eklemeden) ve bunlara 
 
 ```php
 R::login()->getRules();
-// 'email'    => ['required', 'email', 'max:255', 'exists:users,email'],
+// 'email'    => ['required', 'email', 'max:255'],
 // 'password' => ['required', 'min:8', 'max:255'],
 // 'remember' => ['nullable', 'boolean'],
 

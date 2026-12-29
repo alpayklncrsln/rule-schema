@@ -6,11 +6,14 @@ test('login', function () {
     $rule = DefaultRuleSchema::login()->getRules();
     expect($rule['email'])->toBeArray()
         ->toBeArray('email')
-        ->toBeArray('exists:users,email')
         ->toBeArray('required')
         ->and($rule['password'])->toBeArray()
         ->toBeArray('min:8')
         ->toBeArray('required');
+});
+
+test('login does not reveal whether an email has an account', function () {
+    expect(DefaultRuleSchema::login()->getRules()['email'])->toBe(['required', 'email', 'max:255']);
 });
 
 test('register', function () {
