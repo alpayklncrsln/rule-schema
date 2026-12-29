@@ -68,7 +68,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 ## Installation
 
 ```bash
-composer require "alpayklncrsln/rule-schema:^2.5"
+composer require "alpayklncrsln/rule-schema:^2.6"
 ```
 
 The service provider is auto-discovered. There is nothing to publish or configure.

@@ -69,7 +69,7 @@ R::array('tags')->each(R::string()->max(20)->trim()),
 ## Kurulum
 
 ```bash
-composer require "alpayklncrsln/rule-schema:^2.5"
+composer require "alpayklncrsln/rule-schema:^2.6"
 ```
 
 Service provider otomatik olarak bulunur. Yayınlanacak (publish) ya da ayarlanacak bir şey yoktur.
