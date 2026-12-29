@@ -9,9 +9,9 @@ All notable changes to `rule-schema` will be documented in this file.
 - `make:rule-schema Admin/Product` wrote the class to `app/Http/Requests/Admin` with the namespace `App\Http\Requests\Product`, so it could not be autoloaded. The namespace now follows the folder (`App\Http\Requests\Admin`), at any depth.
 - `rule-schema:auth:all --force` deleted everything in `app/Http/Requests/Auth`, including your own requests. It now replaces only the four files it generates.
 
-### Changed
+### Added
 
-- `R::login()` no longer adds `exists:users,email` to `email`: the separate error revealed which addresses have an account. Unknown addresses now reach your login attempt and should get the same "invalid credentials" answer as a wrong password. To keep the old check, define the `email` field yourself with `->exists('users', 'email')`.
+- `R::login(emailExists: false)` leaves out `exists:users,email`, so the login form does not reveal which addresses have an account. The check stays on by default; existing code behaves as before.
 
 ## v2.5.0 - 2026-12-20
 

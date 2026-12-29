@@ -1,20 +1,32 @@
 <?php
 
 use Alpayklncrsln\RuleSchema\Default\DefaultRuleSchema;
+use Alpayklncrsln\RuleSchema\R;
+use Alpayklncrsln\RuleSchema\RuleSchema;
 
 test('login', function () {
     $rule = DefaultRuleSchema::login()->getRules();
     expect($rule['email'])->toBeArray()
         ->toBeArray('email')
+        ->toBeArray('exists:users,email')
         ->toBeArray('required')
         ->and($rule['password'])->toBeArray()
         ->toBeArray('min:8')
         ->toBeArray('required');
 });
 
-test('login does not reveal whether an email has an account', function () {
-    expect(DefaultRuleSchema::login()->getRules()['email'])->toBe(['required', 'email', 'max:255']);
-});
+test('login checks that the email exists unless it is turned off', function (string $class) {
+    expect($class::login()->getRules()['email'])->toBe(['required', 'email', 'max:255', 'exists:users,email'])
+        ->and($class::login(emailExists: false)->getRules())->toBe([
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'min:8', 'max:255'],
+            'remember' => ['nullable', 'boolean'],
+        ]);
+})->with([
+    DefaultRuleSchema::class,
+    R::class,
+    RuleSchema::class,
+]);
 
 test('register', function () {
     $rule = DefaultRuleSchema::register()->getRules();

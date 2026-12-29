@@ -141,7 +141,7 @@ $profileRule->validate($profileData); // Throws ValidationException on error
 
 ## 📂 Aggregate Schemas and Shortcuts
 
-- `R::login(bool $remember = true)`
+- `R::login(bool $remember = true, bool $emailExists = true)`
 - `R::register(bool $passwordConfirmation = true)`
 - `R::resetPassword()`
 - `R::updatePassword()`
